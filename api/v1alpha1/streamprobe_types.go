@@ -35,6 +35,15 @@ const (
 )
 
 // StreamProbeSpec is the stream to watch and how often.
+//
+// The rules below are CEL (x-kubernetes-validations): the API server evaluates them on create
+// and update, so a bad spec is refused with its message by kubectl apply instead of accepted and
+// then silently corrected by the controller. They run after defaulting, so interval is always
+// set; staleAfter is optional, hence has(). On an update, an unchanged field that broke a rule
+// added later is let through (validation ratcheting), which is why evaluate keeps its own floor.
+// There is no rule on timeout against interval: the default timeout (10s) is longer than the
+// smallest interval (5s), and a check longer than its interval only means back-to-back checks.
+// +kubebuilder:validation:XValidation:rule="!has(self.staleAfter) || duration(self.staleAfter) > duration(self.interval)",message="staleAfter must be longer than interval: with less, every check finds the stream Stale"
 type StreamProbeSpec struct {
 	// url is the HLS playlist of the stream: a media playlist, or a multivariant (master) one,
 	// in which case the first variant is followed.
@@ -45,6 +54,7 @@ type StreamProbeSpec struct {
 
 	// interval is how often the stream is checked. At least 5s.
 	// +kubebuilder:default="30s"
+	// +kubebuilder:validation:XValidation:rule="duration(self) >= duration('5s')",message="interval must be at least 5s"
 	// +optional
 	Interval metav1.Duration `json:"interval,omitzero"`
 

@@ -98,6 +98,9 @@ spec:
                 description: interval is how often the stream is checked. At least
                   5s.
                 type: string
+                x-kubernetes-validations:
+                - message: interval must be at least 5s
+                  rule: duration(self) >= duration('5s')
               staleAfter:
                 description: |-
                   staleAfter is how long the live edge may stand still before the stream is Stale.
@@ -129,6 +132,10 @@ spec:
             required:
             - url
             type: object
+            x-kubernetes-validations:
+            - message: 'staleAfter must be longer than interval: with less, every
+                check finds the stream Stale'
+              rule: '!has(self.staleAfter) || duration(self.staleAfter) > duration(self.interval)'
           status:
             description: status defines the observed state of StreamProbe
             properties:

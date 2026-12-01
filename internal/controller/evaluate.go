@@ -185,7 +185,9 @@ func staleAfter(sp *streamingv1alpha1.StreamProbe, targetDuration int) time.Dura
 	return 3 * interval(sp)
 }
 
-// minInterval keeps a typo from turning the operator into a load test of someone's origin.
+// minInterval keeps a typo from turning the operator into a load test of someone's origin. The
+// CRD refuses an interval under 5s (CEL, SP-14); this floor stays for a probe stored before that
+// rule, which validation ratcheting lets through on an update that leaves interval alone.
 const minInterval = 5 * time.Second
 
 func interval(sp *streamingv1alpha1.StreamProbe) time.Duration {

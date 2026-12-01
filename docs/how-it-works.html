@@ -87,9 +87,10 @@
 URL string `json:"url"`
 
 // +kubebuilder:default="30s"
+// +kubebuilder:validation:XValidation:rule="duration(self) >= duration('5s')",message="interval must be at least 5s"
 // +optional
 Interval metav1.Duration `json:"interval,omitzero"`</code></pre>
-  <p>Validation and defaults live in the CRD's OpenAPI schema, so the <b>API server</b> applies them, before any controller sees the object: <code>kubectl apply</code> of a <code>file://</code> URL is refused at the door, and an object without <code>interval</code> is stored with <code>30s</code>. Other markers add the columns of <code>kubectl get</code> and the short name <code>sp</code>.</p>
+  <p>Validation and defaults live in the CRD's OpenAPI schema, so the <b>API server</b> applies them, before any controller sees the object: <code>kubectl apply</code> of a <code>file://</code> URL is refused at the door, and an object without <code>interval</code> is stored with <code>30s</code>. Rules that a type cannot say are <b>CEL</b> expressions (<code>x-kubernetes-validations</code>), also run by the API server: an interval under five seconds is refused, and so is a <code>staleAfter</code> not longer than the interval, a rule on the whole spec because it compares two fields. Other markers add the columns of <code>kubectl get</code> and the short name <code>sp</code>.</p>
   <p>The <code>+kubebuilder:subresource:status</code> marker splits the object in two endpoints. Users write <code>spec</code>; the controller writes <code>status</code> through <code>/status</code>. Two consequences matter later: they can have different permissions, and a status write does not change the object's <b>generation</b>, which counts spec changes only.</p>
 
   <h2 id="reconcile">3. The reconcile loop</h2>
@@ -105,7 +106,7 @@ Interval metav1.Duration `json:"interval,omitzero"`</code></pre>
   check the stream
   write status (lastCheckTime = now, observedGeneration = generation, …)
   return RequeueAfter(interval)                          <span class="dim"># the next check</span></code></pre>
-  <p>Every reconcile is safe to call at any time: early, it only reschedules; late (after a restart), it checks at once. When the user edits the spec, the generation moves past <code>observedGeneration</code> and the next reconcile checks immediately with the new settings. The interval has a floor of five seconds in code: a typo must not turn the operator into a load test of someone's origin.</p>
+  <p>Every reconcile is safe to call at any time: early, it only reschedules; late (after a restart), it checks at once. When the user edits the spec, the generation moves past <code>observedGeneration</code> and the next reconcile checks immediately with the new settings. The interval has a floor of five seconds: a typo must not turn the operator into a load test of someone's origin. The CRD refuses less, and the code keeps the floor for an object stored before that rule (an update that leaves a field alone is not checked again against a new rule: <b>validation ratcheting</b>).</p>
 
   <h2 id="own-writes">5. Not waking up on its own writes</h2>
   <p>Writing the status is an update to the object, and the watch delivers every update. Left alone, the controller would wake up after each of its own writes, find the check not due, and go back to sleep: harmless, but a reconcile for nothing every time. The watch is filtered with <code>GenerationChangedPredicate</code>:</p>

@@ -73,9 +73,9 @@ metadata:
   name: unified-live-demo
 spec:
   url: https://demo.unified-streaming.com/k8s/live/stable/live.isml/.m3u8
-  interval: 30s        # default 30s, never less than 5s
+  interval: 30s        # default 30s, at least 5s
   timeout: 10s         # default 10s, for the whole check
-  staleAfter: 1m       # optional; default three target durations
+  staleAfter: 1m       # optional, longer than interval; default three target durations
   checkSegment: true   # default true
   variants: First      # default First; All checks every variant of a multivariant playlist
   headersFrom:         # optional: request headers from a Secret in this namespace
@@ -146,7 +146,9 @@ import the JSON by hand. Its queries are parsed by promtool in CI.
 - **No finalizer.** The only external state is the metric series, which live in the operator's
   process; the reconcile that finds the object gone drops them.
 - **A floor on the interval.** Five seconds: a typo must not turn the operator into a load test
-  of someone's origin.
+  of someone's origin. The API server refuses less (a CEL rule in the CRD, as it refuses a
+  `staleAfter` not longer than the interval); the controller keeps the floor too, for an object
+  stored before the rule.
 
 ## Run it
 

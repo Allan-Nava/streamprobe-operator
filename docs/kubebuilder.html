@@ -144,6 +144,7 @@ Interval metav1.Duration `json:"interval,omitzero"`</code></pre>
         <tr><td><code>+kubebuilder:default=…</code></td><td>a field</td><td>Value when missing.</td></tr>
         <tr><td><code>+kubebuilder:validation:Pattern=…</code></td><td>a field</td><td>A regular expression the value must match (the URL must start with http).</td></tr>
         <tr><td><code>+kubebuilder:validation:MaxLength=…</code></td><td>a field</td><td>Longest allowed string.</td></tr>
+        <tr><td><code>+kubebuilder:validation:XValidation:rule=…,message=…</code></td><td>a field or the type</td><td>A CEL rule the API server checks (<code>x-kubernetes-validations</code>); on the type it can compare fields (<code>staleAfter</code> longer than <code>interval</code>).</td></tr>
         <tr><td><code>+kubebuilder:subresource:status</code></td><td>the type</td><td>The status is written separately from the spec.</td></tr>
         <tr><td><code>+kubebuilder:printcolumn:…</code></td><td>the type</td><td>A column in <code>kubectl get</code>.</td></tr>
         <tr><td><code>+kubebuilder:resource:shortName=sp</code></td><td>the type</td><td><code>kubectl get sp</code> works.</td></tr>

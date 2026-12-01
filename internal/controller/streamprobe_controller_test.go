@@ -137,6 +137,47 @@ var _ = Describe("StreamProbe controller", func() {
 		Expect(errors.IsInvalid(err)).To(BeTrue(), "got %v", err)
 	})
 
+	It("refuses an interval under 5s and a staleAfter not longer than the interval (CEL)", func() {
+		create := func(name string, spec streamingv1alpha1.StreamProbeSpec) error {
+			spec.URL = testURL
+			return k8sClient.Create(ctx, &streamingv1alpha1.StreamProbe{
+				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace}, Spec: spec})
+		}
+		d := func(s string) metav1.Duration {
+			v, err := time.ParseDuration(s)
+			Expect(err).NotTo(HaveOccurred())
+			return metav1.Duration{Duration: v}
+		}
+		dp := func(s string) *metav1.Duration { v := d(s); return &v }
+
+		for _, c := range []struct {
+			name string
+			spec streamingv1alpha1.StreamProbeSpec
+			msg  string
+		}{
+			{"cel-fast", streamingv1alpha1.StreamProbeSpec{Interval: d("1s")}, "interval must be at least 5s"},
+			{"cel-stale-short", streamingv1alpha1.StreamProbeSpec{Interval: d("30s"), StaleAfter: dp("10s")},
+				"staleAfter must be longer than interval"},
+			{"cel-stale-equal", streamingv1alpha1.StreamProbeSpec{StaleAfter: dp("30s")}, // the default interval
+				"staleAfter must be longer than interval"},
+		} {
+			err := create(c.name, c.spec)
+			Expect(errors.IsInvalid(err)).To(BeTrue(), "%s: got %v", c.name, err)
+			Expect(err.Error()).To(ContainSubstring(c.msg), c.name)
+		}
+
+		// The edges that are fine: 5s exactly, a staleAfter just over the interval, and a
+		// timeout longer than the interval (the default 10s on a 5s interval must stay valid).
+		for name, spec := range map[string]streamingv1alpha1.StreamProbeSpec{
+			"cel-ok-floor": {Interval: d("5s")},
+			"cel-ok-stale": {Interval: d("30s"), StaleAfter: dp("31s")},
+		} {
+			Expect(create(name, spec)).To(Succeed(), name)
+			Expect(k8sClient.Delete(ctx, &streamingv1alpha1.StreamProbe{
+				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace}})).To(Succeed())
+		}
+	})
+
 	It("marks a moving stream Live, then Stale when it stops, with one event per change", func() {
 		res := reconcile()
 		Expect(res.RequeueAfter).To(Equal(30 * time.Second))

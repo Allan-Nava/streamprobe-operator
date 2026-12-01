@@ -111,9 +111,12 @@ From envtest to a cluster: the image, the install, and a test that runs the oper
   the next check; headers go to the URL's host only unless `allHosts`; a missing or invalid
   Secret (bad key, line break in a value) is `InvalidConfig` and the stream is not contacted;
   values never in the status, events or logs. <!-- sp: prio=med size=S labels=api,probe ver=main -->
-- [ ] **SP-14 — CEL validation**: `x-kubernetes-validations` on the spec (interval at least 5s,
+- [x] **SP-14 — CEL validation**: `x-kubernetes-validations` on the spec (interval at least 5s,
   timeout shorter than interval, staleAfter longer than interval), so a bad value is refused by
-  the API server instead of corrected in code. <!-- sp: prio=low size=S labels=api -->
+  the API server instead of corrected in code. Done: an interval under 5s and a `staleAfter` not
+  longer than the interval are refused with their message, tested in envtest; the code keeps its
+  floor for objects stored before (validation ratcheting). No rule on timeout: the default 10s is
+  longer than the smallest interval, and a long check only means back-to-back checks. <!-- sp: prio=low size=S labels=api ver=main -->
 - [ ] **SP-18 — Choose the variants**: with `variants: All`, a filter by bandwidth range or by URI
   pattern, so a stream with twelve renditions can watch the three that matter. <!-- sp: prio=low size=S labels=probe,api -->
 - [ ] **SP-15 — DASH**: the same checks on an MPD: `availabilityStartTime`, the segment
