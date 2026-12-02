@@ -28,6 +28,8 @@ func live(seq int64, segments int) *probe.Result {
 func TestEvaluate(t *testing.T) {
 	ended := live(10, 3)
 	ended.Ended = true
+	dashEnded := live(10, 3)
+	dashEnded.Ended, dashEnded.DASH = true, true
 	missing := live(10, 3)
 	missing.SegmentStatus = 404
 	noAnswer := live(10, 3)
@@ -42,6 +44,7 @@ func TestEvaluate(t *testing.T) {
 		now        time.Duration
 		reason     string
 		advanced   bool
+		says       string // a part of the message, when it matters
 	}{
 		{name: "first check is live", res: live(10, 3), reason: streamingv1alpha1.ReasonLive, advanced: true},
 		{name: "a stream that just started: edge and media sequence 0 are kept, not dropped",
@@ -64,7 +67,9 @@ func TestEvaluate(t *testing.T) {
 		{name: "an encoder restart is an advance",
 			prev: streamingv1alpha1.StreamProbeStatus{LiveEdge: ptr.To[int64](900), LastAdvanceTime: start()},
 			res:  live(0, 3), now: time.Hour, reason: streamingv1alpha1.ReasonLive, advanced: true},
-		{name: "end list", res: ended, reason: streamingv1alpha1.ReasonEnded, advanced: true},
+		{name: "end list", res: ended, reason: streamingv1alpha1.ReasonEnded, advanced: true, says: "#EXT-X-ENDLIST"},
+		{name: "a static MPD is ended, in DASH terms", res: dashEnded, reason: streamingv1alpha1.ReasonEnded, advanced: true,
+			says: `the MPD is static (type="static")`},
 		{name: "segment 404", res: missing, reason: streamingv1alpha1.ReasonSegmentFailed, advanced: true},
 		{name: "segment no answer", res: noAnswer, reason: streamingv1alpha1.ReasonSegmentFailed, advanced: true},
 		{name: "playlist fetch fails", prev: streamingv1alpha1.StreamProbeStatus{ConsecutiveFailures: 2},
@@ -79,6 +84,9 @@ func TestEvaluate(t *testing.T) {
 			st, v := evaluate(sp, c.res, c.err, t0.Add(c.now))
 			if v.reason != c.reason {
 				t.Fatalf("reason %s (%s), want %s", v.reason, v.message, c.reason)
+			}
+			if !strings.Contains(v.message, c.says) {
+				t.Errorf("message %q does not say %q", v.message, c.says)
 			}
 			if (v.status == metav1.ConditionTrue) != (c.reason == streamingv1alpha1.ReasonLive) {
 				t.Errorf("status %s for reason %s", v.status, v.reason)

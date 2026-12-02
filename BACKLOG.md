@@ -129,8 +129,15 @@ is in the repository, what is left is running it on the Pi, and the fixes that t
   hold; CEL refuses it without `variants: All` and a range upside down; the controller compiles
   the RE2 pattern (InvalidConfig when it cannot) and hands the prober a `Select`, which skips the
   other variants before fetching them; none passing is FetchFailed. <!-- sp: prio=low size=S labels=probe,api ver=main -->
-- [ ] **SP-15 — DASH**: the same checks on an MPD: `availabilityStartTime`, the segment
-  timeline's last entry as the live edge. <!-- sp: prio=low size=L labels=probe -->
+- [x] **SP-15 — DASH**: the same checks on an MPD: `availabilityStartTime`, the segment
+  timeline's last entry as the live edge. Done: `internal/dash` (stdlib XML), recognised by the
+  response's content, the last Period's first video Representation through its
+  SegmentTemplate: a SegmentTimeline's last segment by `$Number$` or by `$Time$` over its
+  duration (open-ended `r="-1"` counted up to now), or with only a `duration` the number from
+  `availabilityStartTime` and the clock; BaseURLs at every level, `%0Nd` widths, `static` is
+  Ended with its own message; SegmentBase and SegmentList refused. Mapped onto the HLS terms,
+  so `evaluate` keeps its rules. Not yet: a DASH origin in the e2e suite, and the other
+  Representations as variants. <!-- sp: prio=low size=L labels=probe ver=main -->
 
 ## v0.5.0 — Probes as workloads <!-- ms: phase=later -->
 

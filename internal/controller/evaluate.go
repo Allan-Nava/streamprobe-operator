@@ -27,7 +27,8 @@ type verdict struct {
 //
 // The rules, in order:
 //   - the playlist could not be read: FetchFailed;
-//   - the playlist has #EXT-X-ENDLIST: Ended (a VOD URL, or a stream that finished);
+//   - the playlist has #EXT-X-ENDLIST, or the MPD is static: Ended (a VOD URL, or a stream
+//     that finished);
 //   - the live edge has not moved for longer than staleAfter: Stale;
 //   - the live-edge segment was asked for and did not answer 2xx: SegmentFailed;
 //   - otherwise: Live.
@@ -81,8 +82,11 @@ func judge(sp *streamingv1alpha1.StreamProbe, prevEdge int64, prevAdvance *metav
 	}
 
 	if res.Ended {
-		return edge, advance, verdict{metav1.ConditionFalse, streamingv1alpha1.ReasonEnded,
-			"the playlist has #EXT-X-ENDLIST: the stream is over, or the URL is VOD"}
+		msg := "the playlist has #EXT-X-ENDLIST: the stream is over, or the URL is VOD"
+		if res.DASH {
+			msg = `the MPD is static (type="static"): the stream is over, or the URL is on demand`
+		}
+		return edge, advance, verdict{metav1.ConditionFalse, streamingv1alpha1.ReasonEnded, msg}
 	}
 
 	stuck := now.Sub(advance.Time)

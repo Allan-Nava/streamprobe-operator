@@ -1,6 +1,6 @@
 apiVersion: v2
 name: streamprobe-operator
-description: A Kubernetes operator that watches live HLS streams. The chart installs the StreamProbe CRD, RBAC and the controller.
+description: A Kubernetes operator that watches live HLS and DASH streams. The chart installs the StreamProbe CRD, RBAC and the controller.
 home: https://allan-nava.github.io/streamprobe-operator/
 sources:
   - https://github.com/Allan-Nava/streamprobe-operator

@@ -65,7 +65,7 @@
       <table class="nv-table">
         <thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
         <tbody>
-          <tr><td><code>url</code></td><td>string, required</td><td></td><td>The HLS playlist: a media playlist, or a multivariant one (its first variant is followed). Must start with <code>http://</code> or <code>https://</code>; at most 2048 characters.</td></tr>
+          <tr><td><code>url</code></td><td>string, required</td><td></td><td>The stream: an HLS playlist (a media playlist, or a multivariant one: its first variant is followed) or a DASH manifest (MPD), told apart by the content of the response. Must start with <code>http://</code> or <code>https://</code>; at most 2048 characters.</td></tr>
           <tr><td><code>interval</code></td><td>duration</td><td><code>30s</code></td><td>How often the stream is checked. At least <code>5s</code>: the API server refuses less.</td></tr>
           <tr><td><code>timeout</code></td><td>duration</td><td><code>10s</code></td><td>Bounds one whole check: playlist, variant and segment.</td></tr>
           <tr><td><code>staleAfter</code></td><td>duration</td><td>three target durations</td><td>How long the live edge may stand still before the stream is <code>Stale</code>. Without a target duration in the playlist: three intervals. When set, longer than <code>interval</code>: the API server refuses less, since every check would find the stream Stale.</td></tr>
@@ -206,7 +206,7 @@ make uninstall                    # remove the CRD, and with it every StreamProb
   <div class="nv-footer__cols">
     <div>
       <p class="nv-footer__name">streamprobe-operator</p>
-      <p class="nv-footer__text">A Kubernetes operator that watches live HLS streams. A learning project, open source under the MIT licence.</p>
+      <p class="nv-footer__text">A Kubernetes operator that watches live HLS and DASH streams. A learning project, open source under the MIT licence.</p>
     </div>
     <div>
       <h2 class="nv-footer__title">Documentation</h2>

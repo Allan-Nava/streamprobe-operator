@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: MIT
 
-// Package probe makes one check of an HLS stream: fetch the playlist (following the first
-// variant of a multivariant one), read where the live edge is, and ask the origin for the last
-// segment. It knows nothing about Kubernetes: the controller decides what a result means
+// Package probe makes one check of an HLS or DASH stream: fetch the playlist (following the
+// first variant of a multivariant one) or the MPD, read where the live edge is, and ask the
+// origin for the last segment. It knows nothing about Kubernetes: the controller decides what a result means
 // (live, stale, ended) by comparing it with the previous one.
 package probe
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	neturl "net/url"
 	"time"
 
+	"github.com/Allan-Nava/streamprobe-operator/internal/dash"
 	"github.com/Allan-Nava/streamprobe-operator/internal/hls"
 )
 
@@ -25,7 +28,12 @@ const maxPlaylist = 2 << 20
 // Result is one check.
 type Result struct {
 	// PlaylistURL is the media playlist that was read: the probe's URL, or its first variant.
-	PlaylistURL    string
+	// For DASH, the MPD's URL.
+	PlaylistURL string
+	// DASH is true when the URL served an MPD (SP-15). The window is then expressed the HLS
+	// way: MediaSequence is the first segment number, Segments how many, TargetDuration the
+	// live-edge segment's duration rounded up, and Ended a static MPD.
+	DASH           bool
 	TargetDuration int
 	MediaSequence  int64
 	Segments       int
@@ -78,6 +86,8 @@ type Prober interface {
 type HTTPProber struct {
 	Client    *http.Client
 	UserAgent string
+	// Now is the clock a DASH check uses for the segments it computes (nil: time.Now).
+	Now func() time.Time
 }
 
 // FetchError is a playlist that could not be fetched or read.
@@ -115,7 +125,16 @@ func (p *HTTPProber) check(ctx context.Context, url string, opts Options, all bo
 	if u, err := neturl.Parse(url); err == nil {
 		opts.host = u.Host
 	}
-	pl, latency, err := p.playlist(ctx, url, opts)
+	raw, latency, err := p.fetch(ctx, url, opts)
+	if err != nil {
+		return nil, &FetchError{URL: url, Err: err}
+	}
+	if dash.LooksLikeMPD(raw) {
+		// An MPD is one "variant" here: its first video Representation (see package dash).
+		r, err := p.dash(ctx, url, raw, latency, opts)
+		return []VariantResult{{Variant: hls.Variant{URI: url}, Result: r, Err: err}}, nil
+	}
+	pl, err := hls.Parse(bytes.NewReader(raw))
 	if err != nil {
 		return nil, &FetchError{URL: url, Err: err}
 	}
@@ -211,7 +230,38 @@ func (p *HTTPProber) do(ctx context.Context, method, url string, opts Options) (
 	return res, time.Since(start), err
 }
 
-func (p *HTTPProber) playlist(ctx context.Context, url string, opts Options) (*hls.Playlist, time.Duration, error) {
+// dash turns a fetched MPD into a Result, asking for its live-edge segment.
+func (p *HTTPProber) dash(ctx context.Context, mpdURL string, raw []byte, latency time.Duration, opts Options) (*Result, error) {
+	m, err := dash.Parse(bytes.NewReader(raw))
+	if err != nil {
+		return nil, &FetchError{URL: mpdURL, Err: err}
+	}
+	now := time.Now
+	if p.Now != nil {
+		now = p.Now
+	}
+	e, err := m.LiveEdge(mpdURL, now())
+	if err != nil {
+		return nil, &FetchError{URL: mpdURL, Err: err}
+	}
+	r := &Result{
+		PlaylistURL:     mpdURL,
+		DASH:            true,
+		TargetDuration:  int(math.Ceil(e.SegmentDuration.Seconds())),
+		MediaSequence:   e.First,
+		Segments:        e.Count,
+		Ended:           e.Ended,
+		PlaylistLatency: latency,
+	}
+	if opts.CheckSegment {
+		r.SegmentURL = e.SegmentURL
+		r.SegmentStatus, r.SegmentLatency = p.segment(ctx, r.SegmentURL, opts)
+	}
+	return r, nil
+}
+
+// fetch reads a playlist or manifest body, bounded by maxPlaylist.
+func (p *HTTPProber) fetch(ctx context.Context, url string, opts Options) ([]byte, time.Duration, error) {
 	res, latency, err := p.do(ctx, http.MethodGet, url, opts)
 	if err != nil {
 		return nil, 0, err
@@ -220,7 +270,16 @@ func (p *HTTPProber) playlist(ctx context.Context, url string, opts Options) (*h
 	if res.StatusCode != http.StatusOK {
 		return nil, latency, fmt.Errorf("HTTP %d", res.StatusCode)
 	}
-	pl, err := hls.Parse(io.LimitReader(res.Body, maxPlaylist))
+	raw, err := io.ReadAll(io.LimitReader(res.Body, maxPlaylist))
+	return raw, latency, err
+}
+
+func (p *HTTPProber) playlist(ctx context.Context, url string, opts Options) (*hls.Playlist, time.Duration, error) {
+	raw, latency, err := p.fetch(ctx, url, opts)
+	if err != nil {
+		return nil, latency, err
+	}
+	pl, err := hls.Parse(bytes.NewReader(raw))
 	return pl, latency, err
 }
 

@@ -43,8 +43,8 @@ spec:
     schema:
       openAPIV3Schema:
         description: |-
-          StreamProbe watches one live HLS stream: is its playlist moving, and does the origin serve
-          its live edge.
+          StreamProbe watches one live HLS or DASH stream: is its playlist (or MPD) moving, and does
+          the origin serve its live edge.
         properties:
           apiVersion:
             description: |-
@@ -113,8 +113,8 @@ spec:
                 type: string
               url:
                 description: |-
-                  url is the HLS playlist of the stream: a media playlist, or a multivariant (master) one,
-                  in which case the first variant is followed.
+                  url is the stream: an HLS playlist (a media playlist, or a multivariant one, in which case
+                  the first variant is followed) or a DASH manifest (MPD), told apart by the content.
                 maxLength: 2048
                 pattern: ^https?://
                 type: string

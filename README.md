@@ -4,10 +4,11 @@
 
 <h1 align="center">streamprobe-operator</h1>
 
-**A Kubernetes operator that watches live HLS streams.** Declare a stream as a `StreamProbe`;
+**A Kubernetes operator that watches live HLS and DASH streams.** Declare a stream as a `StreamProbe`;
 the operator checks it on an interval and tells you, in the resource's status, in events and in
 Prometheus metrics, whether it is live: the playlist answers, its live edge moves, and the
-origin serves the newest segment.
+origin serves the newest segment. HLS playlists and DASH manifests (MPD) alike, told apart by
+the content.
 
 **Documentation: <https://allan-nava.github.io/streamprobe-operator/>**, with a guide to how the
 operator works, one Kubernetes idea at a time, and how each maps to Nomad, and
@@ -103,6 +104,12 @@ move is the classic encoder fault, and with `First` it goes unseen. A stream wit
 renditions can watch the three that matter with `variantFilter`: a variant left out is not
 fetched at all. No variant passing the filter is `FetchFailed`; a `uriPattern` that does not
 compile is `InvalidConfig` (the API server checks the range, not the pattern).
+
+A DASH manifest is checked through its last Period's first video Representation: the live
+edge is the last segment of its `SegmentTimeline` (by `$Number$`, or by `$Time$` over the
+segment duration), or, for a template with only a `duration`, the segment the clock says is
+the newest, which only the segment check can prove. A `static` MPD is `Ended`. An MPD counts
+as one variant, so `variants: All` and `variantFilter` do not reach its Representations.
 
 The status keeps `liveEdge`, `mediaSequence`, `targetDurationSeconds`, `lastAdvanceTime`,
 `lastCheckTime`, `playlistURL` (the variant actually read), `playlistLatencyMilliseconds`,
@@ -211,6 +218,7 @@ Layout:
 ```
 api/v1alpha1/                   the StreamProbe types and their kubebuilder markers
 internal/hls/                   the playlist parser
+internal/dash/                  the MPD reader: the live edge of a DASH manifest
 internal/probe/                 one check over HTTP
 internal/controller/            the reconcile loop, the evaluate rules, the metrics
 config/                         kustomize: CRD, RBAC, manager, samples (CRD and RBAC generated)
@@ -225,7 +233,7 @@ repository (`deploy/argocd/`, `deploy/probes/`): see the
 [guide](https://allan-nava.github.io/streamprobe-operator/raspberry-pi.html).
 
 Planned work is in [BACKLOG.md](BACKLOG.md) (the roadmap view is [ROADMAP.md](ROADMAP.md)): running on k3s with ArgoCD, alerts and
-a dashboard, then probes of every variant, DASH, and probe Pods for heavier checks.
+a dashboard, probes of every variant and DASH are done; next, probe Pods for heavier checks.
 
 ## License
 

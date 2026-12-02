@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>streamprobe-operator — a Kubernetes operator that watches live HLS streams</title>
-<meta name="description" content="Declare a live HLS stream as a StreamProbe: the operator checks on an interval that the playlist answers, its live edge moves and the origin serves the newest segment, and reports it as a Ready condition, events and Prometheus metrics.">
+<title>streamprobe-operator — a Kubernetes operator that watches live HLS and DASH streams</title>
+<meta name="description" content="Declare a live HLS or DASH stream as a StreamProbe: the operator checks on an interval that the playlist answers, its live edge moves and the origin serves the newest segment, and reports it as a Ready condition, events and Prometheus metrics.">
 <meta name="author" content="Allan Nava">
 <link rel="canonical" href="https://allan-nava.github.io/streamprobe-operator/">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="streamprobe-operator">
-<meta property="og:title" content="streamprobe-operator — a Kubernetes operator that watches live HLS streams">
+<meta property="og:title" content="streamprobe-operator — a Kubernetes operator that watches live HLS and DASH streams">
 <meta property="og:description" content="Is the playlist moving, and does the origin serve its live edge? A StreamProbe per stream, the answer in its status, events and metrics.">
 <meta property="og:url" content="https://allan-nava.github.io/streamprobe-operator/">
 <meta property="og:image" content="https://allan-nava.github.io/streamprobe-operator/assets/og-card.png">
@@ -19,7 +19,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "streamprobe-operator", "applicationCategory": "DeveloperApplication", "operatingSystem": "Kubernetes", "description": "A Kubernetes operator that watches live HLS streams: is the playlist moving, and does the origin serve its live edge.", "url": "https://allan-nava.github.io/streamprobe-operator/", "codeRepository": "https://github.com/Allan-Nava/streamprobe-operator", "license": "https://opensource.org/licenses/MIT", "author": {"@type": "Person", "name": "Allan Nava", "url": "https://allan-nava.github.io/"}}
+{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "streamprobe-operator", "applicationCategory": "DeveloperApplication", "operatingSystem": "Kubernetes", "description": "A Kubernetes operator that watches live HLS and DASH streams: is the playlist moving, and does the origin serve its live edge.", "url": "https://allan-nava.github.io/streamprobe-operator/", "codeRepository": "https://github.com/Allan-Nava/streamprobe-operator", "license": "https://opensource.org/licenses/MIT", "author": {"@type": "Person", "name": "Allan Nava", "url": "https://allan-nava.github.io/"}}
 </script>
 <script>
 (function () {
@@ -151,7 +151,7 @@ kubectl get sp -w</code></pre>
   <div class="nv-footer__cols">
     <div>
       <p class="nv-footer__name">streamprobe-operator</p>
-      <p class="nv-footer__text">A Kubernetes operator that watches live HLS streams. A learning project, open source under the MIT licence.</p>
+      <p class="nv-footer__text">A Kubernetes operator that watches live HLS and DASH streams. A learning project, open source under the MIT licence.</p>
     </div>
     <div>
       <h2 class="nv-footer__title">Documentation</h2>

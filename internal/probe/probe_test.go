@@ -192,3 +192,58 @@ func TestCheckAllReadsOnlyTheSelectedVariants(t *testing.T) {
 		t.Errorf("%q does not say %q", err, want)
 	}
 }
+
+const mpd = `<?xml version="1.0"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="dynamic">
+  <Period><AdaptationSet contentType="video">
+    <SegmentTemplate media="v/$Number$.m4s" timescale="1000" startNumber="40">
+      <SegmentTimeline><S t="0" d="4000" r="2"/></SegmentTimeline>
+    </SegmentTemplate>
+    <Representation id="v" bandwidth="1000000"/>
+  </AdaptationSet></Period>
+</MPD>`
+
+func TestCheckReadsADashManifest(t *testing.T) {
+	srv := server(t, map[string]func(http.ResponseWriter){
+		"/live/stream.mpd": body(mpd),
+		"/live/v/42.m4s":   body("segment"),
+	})
+	for _, all := range []bool{false, true} {
+		p := &HTTPProber{}
+		var r *Result
+		var err error
+		if all {
+			// With variants: All an MPD is one variant: its URL.
+			var vs []VariantResult
+			vs, err = p.CheckAll(context.Background(), srv.URL+"/live/stream.mpd", Options{CheckSegment: true})
+			if err == nil && len(vs) != 1 {
+				t.Fatalf("all: got %d variants", len(vs))
+			}
+			if err == nil {
+				r, err = vs[0].Result, vs[0].Err
+			}
+		} else {
+			r, err = p.Check(context.Background(), srv.URL+"/live/stream.mpd", Options{CheckSegment: true})
+		}
+		if err != nil {
+			t.Fatalf("all=%v: %v", all, err)
+		}
+		// Segments 40, 41, 42: the same window as an HLS playlist with media sequence 40.
+		if !r.DASH || r.MediaSequence != 40 || r.Segments != 3 || r.TargetDuration != 4 || r.Ended {
+			t.Errorf("all=%v: got %+v", all, r)
+		}
+		if r.SegmentURL != srv.URL+"/live/v/42.m4s" || r.SegmentStatus != 200 {
+			t.Errorf("all=%v: segment %s %d", all, r.SegmentURL, r.SegmentStatus)
+		}
+	}
+}
+
+func TestCheckReportsABrokenManifest(t *testing.T) {
+	srv := server(t, map[string]func(http.ResponseWriter){
+		"/bad.mpd": body(`<?xml version="1.0"?><MPD type="dynamic"></MPD>`),
+	})
+	_, err := (&HTTPProber{}).Check(context.Background(), srv.URL+"/bad.mpd", Options{})
+	if _, ok := errors.AsType[*FetchError](err); !ok {
+		t.Fatalf("want a FetchError, got %v", err)
+	}
+}

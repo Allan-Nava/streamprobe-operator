@@ -46,8 +46,8 @@ const (
 // +kubebuilder:validation:XValidation:rule="!has(self.staleAfter) || duration(self.staleAfter) > duration(self.interval)",message="staleAfter must be longer than interval: with less, every check finds the stream Stale"
 // +kubebuilder:validation:XValidation:rule="!has(self.variantFilter) || self.variants == 'All'",message="variantFilter needs variants: All"
 type StreamProbeSpec struct {
-	// url is the HLS playlist of the stream: a media playlist, or a multivariant (master) one,
-	// in which case the first variant is followed.
+	// url is the stream: an HLS playlist (a media playlist, or a multivariant one, in which case
+	// the first variant is followed) or a DASH manifest (MPD), told apart by the content.
 	// +kubebuilder:validation:Pattern=`^https?://`
 	// +kubebuilder:validation:MaxLength=2048
 	// +required
@@ -247,8 +247,8 @@ type StreamProbeStatus struct {
 // +kubebuilder:printcolumn:name="Advanced",type=date,JSONPath=`.status.lastAdvanceTime`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
-// StreamProbe watches one live HLS stream: is its playlist moving, and does the origin serve
-// its live edge.
+// StreamProbe watches one live HLS or DASH stream: is its playlist (or MPD) moving, and does
+// the origin serve its live edge.
 type StreamProbe struct {
 	metav1.TypeMeta `json:",inline"`
 

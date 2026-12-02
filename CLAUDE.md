@@ -5,7 +5,7 @@ Instructions for Claude Code (and other AI agents) working in this repository.
 ## What this is
 
 streamprobe-operator: a Kubernetes operator, written with kubebuilder v4 and controller-runtime,
-that watches live HLS streams declared as `StreamProbe` resources
+that watches live HLS and DASH streams declared as `StreamProbe` resources
 (`streaming.allan-nava.github.io/v1alpha1`). Go, MIT, public. The README explains the design;
 read it before changing the reconcile loop.
 
@@ -23,6 +23,7 @@ milestones.
 api/v1alpha1/streamprobe_types.go    the types; validation, defaults and printer columns are markers
 api/v1alpha1/zz_generated.*          GENERATED (make generate), never edited
 internal/hls/                        playlist parser, no dependencies
+internal/dash/                       MPD reader (SP-15): the live edge of a DASH manifest, no dependencies
 internal/probe/                      one check over HTTP; knows nothing about Kubernetes
 internal/controller/evaluate.go      the rules: previous status + check + time -> status, verdict
 internal/controller/streamprobe_controller.go   Reconcile: when to check, write, event, metrics
