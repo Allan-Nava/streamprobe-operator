@@ -5,8 +5,10 @@ package controller
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
+	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -16,6 +18,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
@@ -53,6 +56,8 @@ type StreamProbeReconciler struct {
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get
 // +kubebuilder:rbac:groups=streaming.allan-nava.github.io,resources=streamprobes/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
+// +kubebuilder:rbac:groups=batch,resources=cronjobs,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch
 
 // Reconcile checks one stream if its check is due, and schedules the next one.
 func (r *StreamProbeReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
@@ -67,10 +72,23 @@ func (r *StreamProbeReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 		return ctrl.Result{}, err
 	}
 
+	// Deep checks first, on every reconcile: a finished deep-check Pod is what woke this one
+	// up more often than not, and its verdict must not wait for the next HTTP check.
+	deepBefore := slices.Clone(sp.Status.DeepChecks)
+	if err := r.reconcileDeepChecks(ctx, &sp); err != nil {
+		return ctrl.Result{}, err
+	}
+
 	now := r.now()
 	every := interval(&sp)
 	if last := sp.Status.LastCheckTime; last != nil && sp.Status.ObservedGeneration == sp.Generation {
 		if wait := last.Add(every).Sub(now); wait > 0 {
+			if deepCheckChanged(deepBefore, sp.Status.DeepChecks) {
+				if err := r.Status().Update(ctx, &sp); err != nil {
+					return ctrl.Result{}, client.IgnoreNotFound(err)
+				}
+				r.deepCheckReported(&sp, deepBefore)
+			}
 			return ctrl.Result{RequeueAfter: wait}, nil
 		}
 	}
@@ -148,6 +166,7 @@ func (r *StreamProbeReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 
 	r.record(&sp, good, v, now)
 	recordVariants(&sp)
+	r.deepCheckReported(&sp, deepBefore)
 	return ctrl.Result{RequeueAfter: every}, nil
 }
 
@@ -215,6 +234,16 @@ func (r *StreamProbeReconciler) now() time.Time {
 func (r *StreamProbeReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&streamingv1alpha1.StreamProbe{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		// A CronJob it owns that changes or goes (a hand edit, a delete) is put back.
+		Owns(&batchv1.CronJob{}).
+		// A deep-check Pod is owned by a Job, owned by the CronJob: owner references do not
+		// chain, so the Pod is mapped back to its probe by label. Only Pods with the label are
+		// cached at all (cmd/main.go), and only a finished one carries a verdict.
+		Watches(&corev1.Pod{}, handler.EnqueueRequestsFromMapFunc(podToProbe),
+			builder.WithPredicates(predicate.NewPredicateFuncs(func(o client.Object) bool {
+				_, ok := o.GetLabels()[labelProbe]
+				return ok
+			}))).
 		Named("streamprobe").
 		Complete(r)
 }

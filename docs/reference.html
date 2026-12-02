@@ -71,6 +71,10 @@
           <tr><td><code>staleAfter</code></td><td>duration</td><td>three target durations</td><td>How long the live edge may stand still before the stream is <code>Stale</code>. Without a target duration in the playlist: three intervals. When set, longer than <code>interval</code>: the API server refuses less, since every check would find the stream Stale.</td></tr>
           <tr><td><code>checkSegment</code></td><td>bool</td><td><code>true</code></td><td>Ask the origin for the live-edge segment on every check (first 1&nbsp;KB only).</td></tr>
           <tr><td><code>headersFrom.secretName</code></td><td>string</td><td></td><td>A Secret in the StreamProbe's namespace whose keys are request header names and whose values are their values (e.g. <code>Authorization: Bearer …</code>), for an origin behind a token. Read at every check, so a rotated token is used from the next one. Missing, empty, a key that is not a header name or a value with a line break: Ready=False, reason <code>InvalidConfig</code>, and the stream is not contacted.</td></tr>
+          <tr><td><code>deepChecks[].tool</code></td><td><code>segcheck</code> or <code>latencyprobe</code></td><td></td><td>A tool run as a CronJob the probe owns, at most one entry per tool: segcheck compares what the segments contain with what the playlist claims, latencyprobe how the origin answers a low-latency player. The verdict is in <code>status.deepChecks</code>; Ready stays the HTTP check's.</td></tr>
+          <tr><td><code>deepChecks[].schedule</code></td><td>cron</td><td><code>*/15 * * * *</code></td><td>When it runs (the CronJob's schedule). One run at a time; each run downloads media.</td></tr>
+          <tr><td><code>deepChecks[].args</code></td><td>list of strings</td><td>none</td><td>Extra flags, e.g. <code>--segments=4</code>. The URL and <code>--summary-file</code> are the operator's.</td></tr>
+          <tr><td><code>deepChecks[].image</code></td><td>string</td><td>pinned</td><td>Overrides the tool's image (default <code>ghcr.io/allan-nava/segcheck:0.5.0</code>, <code>ghcr.io/allan-nava/latencyprobe:0.3.0</code>).</td></tr>
           <tr><td><code>headersFrom.allHosts</code></td><td>bool</td><td><code>false</code></td><td>Send the headers to every host the check reaches. Off, they go only to the <code>url</code>'s host, so the token does not leak to a CDN serving the variants or segments.</td></tr>
           <tr><td><code>variants</code></td><td><code>First</code> or <code>All</code></td><td><code>First</code></td><td>Which variants of a multivariant playlist are checked. <code>First</code>: the first listed. <code>All</code>: every variant, each with a line in <code>status.variants</code>; Ready is the worst of them, and its message names the variant and counts the live ones. On a media playlist both mean the URL.</td></tr>
           <tr><td><code>variantFilter.minBandwidth</code></td><td>int, bits/s</td><td>none</td><td>With <code>variants: All</code> only (the API server refuses it otherwise): keep the variants whose <code>BANDWIDTH</code> is at least this. A variant without <code>BANDWIDTH</code> never passes a bandwidth bound.</td></tr>
@@ -100,6 +104,7 @@
           <tr><td><code>consecutiveFailures</code></td><td>Checks in a row that could not read the playlist; 0 after a good one.</td></tr>
           <tr><td><code>lastError</code></td><td>The error of the last failed check; empty after a good one.</td></tr>
           <tr><td><code>variants</code></td><td>With <code>spec.variants: All</code>, one line per variant: <code>uri</code>, <code>bandwidth</code>, <code>resolution</code>, <code>reason</code>, <code>message</code>, <code>liveEdge</code>, <code>lastAdvanceTime</code>. The other status fields describe the first variant.</td></tr>
+          <tr><td><code>deepChecks</code></td><td>One line per <code>spec.deepChecks</code> entry: <code>tool</code>, <code>cronJob</code>, <code>worst</code> (OK, WARN, BAD, or ERROR also when the run itself failed), <code>problems</code>, <code>message</code> (the worst problem), <code>lastRunTime</code>, read from the newest finished Pod's termination message.</td></tr>
         </tbody>
       </table>
     </div>
@@ -138,6 +143,7 @@ kubectl get sp -o custom-columns=NAME:.metadata.name,REASON:.status.conditions[0
           <tr><td><code>streamprobe_playlist_fetch_seconds</code></td><td>histogram</td><td>Time to fetch the media playlist.</td></tr>
           <tr><td><code>streamprobe_checks_total</code></td><td>counter</td><td>Checks, with an extra <code>reason</code> label.</td></tr>
           <tr><td><code>streamprobe_variant_ready</code></td><td>gauge</td><td>1 when the variant is live, else 0, with an extra <code>variant</code> label (its URI); only with <code>spec.variants: All</code>.</td></tr>
+          <tr><td><code>streamprobe_deep_check_worst</code></td><td>gauge</td><td>The last deep-check run's worst finding, 0 OK, 1 WARN, 2 BAD, 3 ERROR, with a <code>tool</code> label; no series until a run has finished.</td></tr>
         </tbody>
       </table>
     </div>
@@ -168,7 +174,9 @@ kubectl get sp -o custom-columns=NAME:.metadata.name,REASON:.status.conditions[0
           <tr><td><code>streamprobes</code></td><td>get, list, watch</td><td>read the probes</td></tr>
           <tr><td><code>streamprobes/status</code></td><td>get, update, patch</td><td>write what a check found</td></tr>
           <tr><td><code>secrets</code></td><td>get</td><td>the Secret named by <code>headersFrom</code>, read one at a time from the API server (no cache, so no list or watch on all Secrets)</td></tr>
-          <tr><td><code>events.k8s.io/events</code></td><td>create, patch</td><td>one event per change of verdict</td></tr>
+          <tr><td><code>events.k8s.io/events</code></td><td>create, patch</td><td>one event per change of verdict (and per change of a deep check's, reason <code>DeepCheck&lt;WORST&gt;</code>)</td></tr>
+          <tr><td><code>batch/cronjobs</code></td><td>get, list, watch, create, update, patch, delete</td><td>one CronJob per deep check, owned by the probe</td></tr>
+          <tr><td><code>pods</code></td><td>get, list, watch</td><td>the deep-check Pods' termination messages (only the labelled Pods are cached; no <code>pods/log</code>)</td></tr>
         </tbody>
       </table>
     </div>

@@ -94,6 +94,79 @@ type StreamProbeSpec struct {
 	// never the token in the spec.
 	// +optional
 	HeadersFrom *HeadersFrom `json:"headersFrom,omitempty"`
+
+	// deepChecks run checks that need more than an HTTP GET (SP-16), each as a CronJob the
+	// probe owns: segcheck reads what the segments contain, latencyprobe how the origin
+	// answers a low-latency player. Their verdicts are in status.deepChecks; Ready stays the
+	// HTTP check's.
+	// +listType=map
+	// +listMapKey=tool
+	// +kubebuilder:validation:MaxItems=2
+	// +optional
+	DeepChecks []DeepCheck `json:"deepChecks,omitempty"`
+}
+
+// The tools a deep check can run.
+const (
+	ToolSegcheck     = "segcheck"
+	ToolLatencyprobe = "latencyprobe"
+)
+
+// DeepCheck is one tool run on a schedule against the probe's url.
+type DeepCheck struct {
+	// tool is what runs: segcheck or latencyprobe.
+	// +kubebuilder:validation:Enum=segcheck;latencyprobe
+	// +required
+	Tool string `json:"tool"`
+
+	// schedule is when, in cron syntax (the CronJob's). Each run downloads media, so the
+	// default is every fifteen minutes, not every interval.
+	// +kubebuilder:default="*/15 * * * *"
+	// +kubebuilder:validation:MinLength=9
+	// +kubebuilder:validation:MaxLength=64
+	// +optional
+	Schedule string `json:"schedule,omitempty"`
+
+	// args are extra flags for the tool (for segcheck after `check <url>`, for latencyprobe
+	// before the url), e.g. ["--segments=4", "--renditions=2"]. The url and --summary-file
+	// are the operator's.
+	// +kubebuilder:validation:MaxItems=20
+	// +kubebuilder:validation:items:MaxLength=256
+	// +optional
+	Args []string `json:"args,omitempty"`
+
+	// image overrides the tool's image, pinned by the operator to a release that has
+	// --summary-file.
+	// +kubebuilder:validation:MaxLength=512
+	// +optional
+	Image string `json:"image,omitempty"`
+}
+
+// DeepCheckStatus is the last verdict of one deep check, read from its Pod's termination
+// message.
+type DeepCheckStatus struct {
+	Tool string `json:"tool"`
+
+	// cronJob is the name of the CronJob that runs it.
+	// +optional
+	CronJob string `json:"cronJob,omitempty"`
+
+	// worst is the run's worst finding: OK, WARN, BAD or ERROR (ERROR also when the run itself
+	// failed or left no verdict). Empty until a run has finished.
+	// +optional
+	Worst string `json:"worst,omitempty"`
+
+	// problems counts the findings above OK.
+	// +optional
+	Problems int32 `json:"problems,omitempty"`
+
+	// message is the worst problem, or what went wrong with the run.
+	// +optional
+	Message string `json:"message,omitempty"`
+
+	// lastRunTime is when the run the verdict comes from finished.
+	// +optional
+	LastRunTime *metav1.Time `json:"lastRunTime,omitempty"`
 }
 
 // VariantFilter chooses the variants of a multivariant playlist that are checked (SP-18).
@@ -235,6 +308,12 @@ type StreamProbeStatus struct {
 	// lastError is the error of the last failed check, empty after a good one.
 	// +optional
 	LastError string `json:"lastError,omitempty"`
+
+	// deepChecks is one line per spec.deepChecks entry (SP-16).
+	// +listType=map
+	// +listMapKey=tool
+	// +optional
+	DeepChecks []DeepCheckStatus `json:"deepChecks,omitempty"`
 }
 
 // +kubebuilder:object:root=true

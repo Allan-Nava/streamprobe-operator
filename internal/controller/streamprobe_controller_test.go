@@ -11,6 +11,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/prometheus/client_golang/prometheus/testutil"
+	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -214,6 +215,65 @@ var _ = Describe("StreamProbe controller", func() {
 		Expect(ready().Reason).To(Equal(streamingv1alpha1.ReasonInvalidConfig))
 		Expect(ready().Message).To(ContainSubstring("variantFilter.uriPattern"))
 		Expect(prober.calls).To(Equal(calls), "the stream is not contacted")
+	})
+
+	It("owns a CronJob per deep check, reads the verdict from its Pod, and drops it with the check", func() {
+		badEvent := event{"Warning", "DeepCheckBAD"}
+		sp := get()
+		sp.Spec.DeepChecks = []streamingv1alpha1.DeepCheck{{Tool: streamingv1alpha1.ToolSegcheck}}
+		Expect(k8sClient.Update(ctx, sp)).To(Succeed())
+		reconcile()
+
+		cjKey := types.NamespacedName{Name: name + "-segcheck", Namespace: testNamespace}
+		var cj batchv1.CronJob
+		Expect(k8sClient.Get(ctx, cjKey, &cj)).To(Succeed())
+		owner := metav1.GetControllerOf(&cj)
+		Expect(owner).NotTo(BeNil())
+		Expect(owner.Kind).To(Equal("StreamProbe"))
+		Expect(owner.Name).To(Equal(name))
+		Expect(cj.Spec.Schedule).To(Equal("*/15 * * * *"), "the CRD default")
+		lines := get().Status.DeepChecks
+		Expect(lines).To(HaveLen(1))
+		Expect(lines[0].CronJob).To(Equal(cjKey.Name))
+		Expect(lines[0].Worst).To(BeEmpty(), "no run has finished yet")
+
+		// A run finishes (envtest has no kubelet: the Pod and its status are written by hand,
+		// as the Job controller and the kubelet would).
+		pod := &corev1.Pod{
+			ObjectMeta: metav1.ObjectMeta{Name: name + "-segcheck-1", Namespace: testNamespace,
+				Labels: cj.Spec.JobTemplate.Spec.Template.Labels},
+			Spec: corev1.PodSpec{RestartPolicy: corev1.RestartPolicyNever,
+				Containers: []corev1.Container{{Name: streamingv1alpha1.ToolSegcheck, Image: streamingv1alpha1.ToolSegcheck}}},
+		}
+		Expect(k8sClient.Create(ctx, pod)).To(Succeed())
+		DeferCleanup(func() { _ = k8sClient.Delete(ctx, pod) })
+		pod.Status.ContainerStatuses = []corev1.ContainerStatus{{Name: streamingv1alpha1.ToolSegcheck, State: corev1.ContainerState{
+			Terminated: &corev1.ContainerStateTerminated{ExitCode: 0, FinishedAt: metav1.NewTime(clock),
+				Message: `{"tool":"segcheck","worst":"BAD","counts":{"BAD":1},"problems":[{"check":"continuity","target":"720p seg 41","status":"BAD","message":"gap of +512ms"}]}`}}}}
+		Expect(k8sClient.Status().Update(ctx, pod)).To(Succeed())
+
+		events := len(recorder.events)
+		reconcile()
+		lines = get().Status.DeepChecks
+		Expect(lines[0].Worst).To(Equal("BAD"))
+		Expect(lines[0].Message).To(Equal("continuity 720p seg 41: gap of +512ms"))
+		Expect(recorder.events[events:]).To(ContainElement(badEvent))
+		Expect(testutil.ToFloat64(deepCheckWorstGauge.WithLabelValues(testNamespace, name, streamingv1alpha1.ToolSegcheck))).To(Equal(2.0))
+		Expect(ready().Reason).To(Equal(streamingv1alpha1.ReasonLive), "Ready stays the HTTP check's")
+
+		// The same verdict again: no second event.
+		events = len(recorder.events)
+		reconcile()
+		Expect(recorder.events[events:]).NotTo(ContainElement(badEvent))
+
+		// The check removed: its CronJob, status line and series go.
+		sp = get()
+		sp.Spec.DeepChecks = nil
+		Expect(k8sClient.Update(ctx, sp)).To(Succeed())
+		reconcile()
+		Expect(errors.IsNotFound(k8sClient.Get(ctx, cjKey, &cj))).To(BeTrue())
+		Expect(get().Status.DeepChecks).To(BeEmpty())
+		Expect(testutil.CollectAndCount(deepCheckWorstGauge)).To(BeZero())
 	})
 
 	It("marks a moving stream Live, then Stale when it stops, with one event per change", func() {

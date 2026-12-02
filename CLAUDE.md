@@ -28,6 +28,7 @@ internal/probe/                      one check over HTTP; knows nothing about Ku
 internal/controller/evaluate.go      the rules: previous status + check + time -> status, verdict
 internal/controller/streamprobe_controller.go   Reconcile: when to check, write, event, metrics
 internal/controller/metrics.go       the Prometheus series
+internal/controller/deepcheck.go     deep checks (SP-16): a CronJob per tool, the verdict from the Pod's termination message
 config/crd/bases/, config/rbac/role.yaml   GENERATED (make manifests), never edited
 config/samples/                      example resources (edited by hand)
 dist/chart/                          the Helm chart, generated from config/ by `kubebuilder edit

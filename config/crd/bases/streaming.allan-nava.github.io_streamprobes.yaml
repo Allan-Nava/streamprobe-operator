@@ -69,6 +69,54 @@ spec:
                   checkSegment asks the origin for the live-edge segment on every check. A playlist can
                   keep moving while the segments it lists return errors.
                 type: boolean
+              deepChecks:
+                description: |-
+                  deepChecks run checks that need more than an HTTP GET (SP-16), each as a CronJob the
+                  probe owns: segcheck reads what the segments contain, latencyprobe how the origin
+                  answers a low-latency player. Their verdicts are in status.deepChecks; Ready stays the
+                  HTTP check's.
+                items:
+                  description: DeepCheck is one tool run on a schedule against the
+                    probe's url.
+                  properties:
+                    args:
+                      description: |-
+                        args are extra flags for the tool (for segcheck after `check <url>`, for latencyprobe
+                        before the url), e.g. ["--segments=4", "--renditions=2"]. The url and --summary-file
+                        are the operator's.
+                      items:
+                        maxLength: 256
+                        type: string
+                      maxItems: 20
+                      type: array
+                    image:
+                      description: |-
+                        image overrides the tool's image, pinned by the operator to a release that has
+                        --summary-file.
+                      maxLength: 512
+                      type: string
+                    schedule:
+                      default: '*/15 * * * *'
+                      description: |-
+                        schedule is when, in cron syntax (the CronJob's). Each run downloads media, so the
+                        default is every fifteen minutes, not every interval.
+                      maxLength: 64
+                      minLength: 9
+                      type: string
+                    tool:
+                      description: 'tool is what runs: segcheck or latencyprobe.'
+                      enum:
+                      - segcheck
+                      - latencyprobe
+                      type: string
+                  required:
+                  - tool
+                  type: object
+                maxItems: 2
+                type: array
+                x-kubernetes-list-map-keys:
+                - tool
+                x-kubernetes-list-type: map
               headersFrom:
                 description: |-
                   headersFrom sends request headers taken from a Secret, for an origin behind a token:
@@ -235,6 +283,43 @@ spec:
                   not read the playlist.
                 format: int32
                 type: integer
+              deepChecks:
+                description: deepChecks is one line per spec.deepChecks entry (SP-16).
+                items:
+                  description: |-
+                    DeepCheckStatus is the last verdict of one deep check, read from its Pod's termination
+                    message.
+                  properties:
+                    cronJob:
+                      description: cronJob is the name of the CronJob that runs it.
+                      type: string
+                    lastRunTime:
+                      description: lastRunTime is when the run the verdict comes from
+                        finished.
+                      format: date-time
+                      type: string
+                    message:
+                      description: message is the worst problem, or what went wrong
+                        with the run.
+                      type: string
+                    problems:
+                      description: problems counts the findings above OK.
+                      format: int32
+                      type: integer
+                    tool:
+                      type: string
+                    worst:
+                      description: |-
+                        worst is the run's worst finding: OK, WARN, BAD or ERROR (ERROR also when the run itself
+                        failed or left no verdict). Empty until a run has finished.
+                      type: string
+                  required:
+                  - tool
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - tool
+                x-kubernetes-list-type: map
               lastAdvanceTime:
                 description: lastAdvanceTime is when the live edge was last seen moving.
                 format: date-time

@@ -47,6 +47,11 @@ var (
 		Help: "1 when the variant is live, 0 otherwise; only for StreamProbes with spec.variants: All.",
 	}, []string{labelNamespace, labelName, "variant"})
 
+	deepCheckWorstGauge = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "streamprobe_deep_check_worst",
+		Help: "The worst finding of the last deep-check run (spec.deepChecks): 0 OK, 1 WARN, 2 BAD, 3 ERROR, with a tool label.",
+	}, []string{labelNamespace, labelName, "tool"})
+
 	checksTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "streamprobe_checks_total",
 		Help: "Checks made, by the reason of the Ready condition they led to.",
@@ -54,7 +59,8 @@ var (
 )
 
 func init() {
-	metrics.Registry.MustRegister(readyGauge, liveEdgeGauge, sinceAdvanceGauge, playlistSeconds, checksTotal, variantReadyGauge)
+	metrics.Registry.MustRegister(readyGauge, liveEdgeGauge, sinceAdvanceGauge, playlistSeconds, checksTotal, variantReadyGauge,
+		deepCheckWorstGauge)
 }
 
 func forgetMetrics(namespace, name string) {
@@ -65,6 +71,21 @@ func forgetMetrics(namespace, name string) {
 	playlistSeconds.Delete(l)
 	checksTotal.DeletePartialMatch(l)
 	variantReadyGauge.DeletePartialMatch(l)
+	deepCheckWorstGauge.DeletePartialMatch(l)
+}
+
+// deepCheckSeverity is a deep check's worst finding as a number, the tools' own order.
+var deepCheckSeverity = map[string]float64{worstOK: 0, "WARN": 1, "BAD": 2, worstERROR: 3}
+
+// recordDeepChecks rewrites the probe's deep-check series from status.deepChecks: a removed
+// check, or one with no finished run yet, has no series.
+func recordDeepChecks(sp *streamingv1alpha1.StreamProbe) {
+	deepCheckWorstGauge.DeletePartialMatch(prometheus.Labels{labelNamespace: sp.Namespace, labelName: sp.Name})
+	for _, l := range sp.Status.DeepChecks {
+		if v, ok := deepCheckSeverity[l.Worst]; ok {
+			deepCheckWorstGauge.WithLabelValues(sp.Namespace, sp.Name, l.Tool).Set(v)
+		}
+	}
 }
 
 // recordVariants rewrites the probe's variant series from status.variants: a variant that left

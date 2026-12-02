@@ -600,6 +600,90 @@
         "type": "prometheus",
         "uid": "${datasource}"
       }
+    },
+    {
+      "id": 10,
+      "type": "state-timeline",
+      "title": "Deep checks: worst finding, per stream and tool",
+      "description": "spec.deepChecks (segcheck, latencyprobe): the worst finding of the last run. 0 OK, 1 WARN, 2 BAD, 3 ERROR (the run could not look).",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 28
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (namespace, name, tool) (streamprobe_deep_check_worst{namespace=~\"$namespace\", name=~\"$stream\"})",
+          "legendFormat": "{{namespace}}/{{name}} {{tool}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "OK",
+                  "color": "green"
+                },
+                "1": {
+                  "text": "WARN",
+                  "color": "yellow"
+                },
+                "2": {
+                  "text": "BAD",
+                  "color": "red"
+                },
+                "3": {
+                  "text": "ERROR",
+                  "color": "purple"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 2
+              },
+              {
+                "color": "purple",
+                "value": 3
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showValue": "auto",
+        "mergeValues": true,
+        "rowHeight": 0.8
+      }
     }
   ]
 }

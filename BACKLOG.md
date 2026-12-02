@@ -141,9 +141,16 @@ is in the repository, what is left is running it on the Pi, and the fixes that t
 
 ## v0.5.0 — Probes as workloads <!-- ms: phase=later -->
 
-- [ ] **SP-16 — A probe Pod per stream**: for checks that need more than an HTTP GET (low-latency
+- [x] **SP-16 — A probe Pod per stream**: for checks that need more than an HTTP GET (low-latency
   HLS with latencyprobe, segment contents with segcheck), the controller owns a Deployment per
   StreamProbe (owner references, garbage collection, rollout on spec change) and reads its
-  results back. <!-- sp: prio=low size=L labels=controller -->
+  results back. Done as `spec.deepChecks`: a CronJob per tool rather than a Deployment, since
+  both tools are one-shot commands; created with CreateOrUpdate and an owner reference (garbage
+  collected with the probe, put back if deleted by hand); the verdict read from the Pod's
+  termination message, which each tool now writes with `--summary-file` (segcheck SC-107,
+  latencyprobe); Pods watched by label and cached only when labelled, no `pods/log`, no token in
+  the Pod; `status.deepChecks`, `DeepCheck<WORST>` events, `streamprobe_deep_check_worst` and a
+  dashboard panel. Not yet: run on kind in the e2e suite (it needs the two tools' releases), and
+  `headersFrom` passed to the tools. <!-- sp: prio=low size=L labels=controller ver=main -->
 - [ ] **SP-17 — Write-up**: a post on allan-nava.github.io: how a periodic check fits a
   level-based reconcile loop, and what Nomad did differently. <!-- sp: prio=low size=S labels=docs -->

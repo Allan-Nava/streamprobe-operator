@@ -86,6 +86,10 @@ spec:
   headersFrom:         # optional: request headers from a Secret in this namespace
     secretName: origin-token   # e.g. a key "Authorization" with "Bearer …"
     allHosts: false            # default: headers go to the url's host only
+  deepChecks:          # optional: tools that need more than an HTTP GET, each as a CronJob
+    - tool: segcheck           # what the segments contain (or latencyprobe: low-latency delivery)
+      schedule: "*/15 * * * *" # default; each run downloads media
+      args: ["--segments=4", "--renditions=2"]
 ```
 
 With `headersFrom`, every key of the named Secret is sent as a request header: the token
@@ -127,6 +131,7 @@ On the manager's metrics endpoint, labelled by `namespace` and `name`:
 | `streamprobe_playlist_fetch_seconds` | histogram | time to fetch the media playlist |
 | `streamprobe_checks_total` | counter | checks, by reason (also labelled `reason`) |
 | `streamprobe_variant_ready` | gauge | 1 when a variant is live (also labelled `variant`); with `variants: All` only |
+| `streamprobe_deep_check_worst` | gauge | the last deep-check run's worst finding, 0 OK to 3 ERROR (also labelled `tool`) |
 
 The series of a deleted probe are dropped.
 
@@ -158,7 +163,18 @@ import the JSON by hand. Its queries are parsed by promtool in CI.
 - **One event per change, not per check.** A stream stuck for a day would otherwise fill the
   namespace's events.
 - **No finalizer.** The only external state is the metric series, which live in the operator's
-  process; the reconcile that finds the object gone drops them.
+  process; the reconcile that finds the object gone drops them. The deep-check CronJobs carry an
+  owner reference, so the garbage collector deletes them (and their Jobs and Pods) with the probe.
+- **Deep checks as CronJobs, verdicts through the termination message.** segcheck and
+  latencyprobe are one-shot commands, so each `spec.deepChecks` entry is a CronJob the probe
+  owns, one run at a time. Each tool writes a summary of at most 4096 bytes to
+  `/dev/termination-log` (`--summary-file`), the kubelet copies it into the Pod's status, and the
+  controller reads it there: the operator needs `get`/`list`/`watch` on Pods but not their logs,
+  and the Pod has no API token at all. The Pods are watched by label (owner references do not
+  chain from Pod to Job to CronJob to probe), and the manager caches only the labelled ones.
+  `status.deepChecks` and the `DeepCheck<WORST>` events carry the verdict; Ready stays the HTTP
+  check's. The default images are pinned to the first releases with `--summary-file`
+  (segcheck 0.5.0, latencyprobe 0.3.0).
 - **A floor on the interval.** Five seconds: a typo must not turn the operator into a load test
   of someone's origin. The API server refuses less (a CEL rule in the CRD, as it refuses a
   `staleAfter` not longer than the interval); the controller keeps the floor too, for an object
