@@ -126,8 +126,12 @@ func cronJobFor(sp *streamingv1alpha1.StreamProbe, dc streamingv1alpha1.DeepChec
 	pod := &job.Template.Spec
 	pod.RestartPolicy = corev1.RestartPolicyNever
 	pod.AutomountServiceAccountToken = new(false)
+	// The tools' images are distroless:nonroot (UID 65532). The UID is stated, not left to the
+	// image: with runAsNonRoot the kubelet refuses an image whose user is a name it cannot check.
 	pod.SecurityContext = &corev1.PodSecurityContext{
 		RunAsNonRoot:   new(true),
+		RunAsUser:      new(int64(65532)),
+		RunAsGroup:     new(int64(65532)),
 		SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault},
 	}
 	pod.Containers = []corev1.Container{{

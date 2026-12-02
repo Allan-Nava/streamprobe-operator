@@ -57,6 +57,9 @@ func TestCronJobForEachTool(t *testing.T) {
 		if ctr.SecurityContext == nil || ctr.SecurityContext.ReadOnlyRootFilesystem == nil || !*ctr.SecurityContext.ReadOnlyRootFilesystem {
 			t.Errorf("%s: the container must run read-only and unprivileged", c.dc.Tool)
 		}
+		if sc := pod.Spec.SecurityContext; sc == nil || sc.RunAsUser == nil || *sc.RunAsUser != 65532 {
+			t.Errorf("%s: the Pod runs as the images' non-root UID", c.dc.Tool)
+		}
 		if pod.Spec.AutomountServiceAccountToken == nil || *pod.Spec.AutomountServiceAccountToken {
 			t.Errorf("%s: the Pod has no business with the API: no token", c.dc.Tool)
 		}

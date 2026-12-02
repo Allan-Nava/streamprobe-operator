@@ -233,6 +233,64 @@ var _ = Describe("Manager", Ordered, func() {
 
 		// +kubebuilder:scaffold:e2e-webhooks-checks
 
+		It("runs a deep check as an owned CronJob and reads its verdict from the Pod (SP-16)", func() {
+			const ns, probe = "deep-check", "deep"
+			By("starting a fake live HLS origin in the cluster")
+			_, err := utils.Run(exec.Command("kubectl", "create", "ns", ns))
+			Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(func() { _, _ = utils.Run(exec.Command("kubectl", "delete", "ns", ns, "--wait=false")) })
+			_, err = utils.Run(exec.Command("kubectl", "apply", "-n", ns, "-f", "test/e2e/testdata/fake-hls.yaml"))
+			Expect(err).NotTo(HaveOccurred())
+			_, err = utils.Run(exec.Command("kubectl", "rollout", "status", "-n", ns, "deploy/fake-hls", "--timeout=3m"))
+			Expect(err).NotTo(HaveOccurred(), "the fake origin did not start")
+
+			By("creating a StreamProbe with a segcheck deep check every minute")
+			cmd := exec.Command("kubectl", "apply", "-n", ns, "-f", "-")
+			cmd.Stdin = strings.NewReader(fmt.Sprintf(`apiVersion: streaming.allan-nava.github.io/v1alpha1
+kind: StreamProbe
+metadata:
+  name: %s
+spec:
+  url: http://fake-hls.%s.svc.cluster.local:8080/live.m3u8
+  deepChecks:
+    - tool: segcheck
+      schedule: "* * * * *"
+      args: ["--segments=2"]
+`, probe, ns))
+			_, err = utils.Run(cmd)
+			Expect(err).NotTo(HaveOccurred())
+
+			By("waiting for the owned CronJob")
+			Eventually(func(g Gomega) {
+				out, err := utils.Run(exec.Command("kubectl", "get", "cronjob", probe+"-segcheck", "-n", ns,
+					"-o", "jsonpath={.metadata.ownerReferences[0].kind}"))
+				g.Expect(err).NotTo(HaveOccurred())
+				g.Expect(out).To(Equal("StreamProbe"))
+			}).Should(Succeed())
+
+			By("waiting for a run's verdict in status.deepChecks")
+			// The fake origin's segments are not real media, so the verdict is whatever segcheck
+			// finds there; what is under test is that one comes back through the Pod.
+			Eventually(func(g Gomega) {
+				out, err := utils.Run(exec.Command("kubectl", "get", "streamprobe", probe, "-n", ns,
+					"-o", "jsonpath={.status.deepChecks[0].worst}"))
+				g.Expect(err).NotTo(HaveOccurred())
+				g.Expect(out).To(BeElementOf("OK", "WARN", "BAD", "ERROR"))
+			}, 4*time.Minute, 5*time.Second).Should(Succeed())
+			out, err := utils.Run(exec.Command("kubectl", "get", "streamprobe", probe, "-n", ns,
+				"-o", "jsonpath={.status.deepChecks[0].message}"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(out).NotTo(ContainSubstring("left no verdict"), "the summary must reach the termination message")
+
+			By("deleting the probe: the garbage collector takes the CronJob")
+			_, err = utils.Run(exec.Command("kubectl", "delete", "streamprobe", probe, "-n", ns))
+			Expect(err).NotTo(HaveOccurred())
+			Eventually(func(g Gomega) {
+				_, err := utils.Run(exec.Command("kubectl", "get", "cronjob", probe+"-segcheck", "-n", ns))
+				g.Expect(err).To(HaveOccurred())
+			}).Should(Succeed())
+		})
+
 		It("watches a live stream: Live while it moves, Stale when it stops", func() {
 			const ns = "streamprobe-e2e"
 			const probe = "fake-live"
