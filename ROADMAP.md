@@ -4,15 +4,16 @@
 
 > This page is **generated** from [BACKLOG.md](BACKLOG.md), the single source of truth for planned work. Regenerate it with `npx backlogsync roadmap` after editing the backlog — CI fails when the two disagree.
 
-**21 items · 16 shipped · 5 open · 5 milestones.**
+**21 items · 16 shipped · 5 open · 6 milestones.**
 
 ## At a glance
 
 | Milestone | Phase | Progress | Open | Shipped |
 |---|---|---|---|---|
 | **v0.1.0 — A probe that reconciles** | shipped | `##########` 100% | 0 | 5 |
-| **v0.2.0 — On a real cluster** | next | `#########.` 86% | 1 | 6 |
-| **v0.3.0 — Seen from Grafana** | later | `##########` 100% | 0 | 2 |
+| **v0.2.0 — On a real cluster** | shipped | `##########` 100% | 0 | 6 |
+| **v0.3.0 — Seen from Grafana** | shipped | `##########` 100% | 0 | 2 |
+| **v0.3.1 — On the Raspberry Pi** | next | `..........` 0% | 1 | 0 |
 | **v0.4.0 — Probes that know more** | later | `######....` 60% | 2 | 3 |
 | **v0.5.0 — Probes as workloads** | later | `..........` 0% | 2 | 0 |
 
@@ -29,7 +30,6 @@
 - [x] **SP-6** — End-to-end on kind · high · M · ci · `main`
 - [x] **SP-7** — Image and releases · high · M · deploy, ci · `main`
 - [x] **SP-8** — Helm chart · med · M · deploy · `main`
-- [ ] **SP-9** — Running on the Raspberry Pi · med · M · deploy, docs
 - [x] **SP-19** — nava-ui follows the kit's releases · low · S · docs, ci · `main`
 - [x] **SP-20** — Dependency alerts · high · S · deps, ci · `main`
 - [x] **SP-21** — A live edge of 0 vanished from the status · high · S · api, controller · `main`
@@ -38,6 +38,10 @@
 
 - [x] **SP-10** — ServiceMonitor and alerts · med · S · observability · `main`
 - [x] **SP-11** — Dashboard · low · S · observability · `main`
+
+## v0.3.1 — On the Raspberry Pi
+
+- [ ] **SP-9** — Running on the Raspberry Pi · med · M · deploy, docs
 
 ## v0.4.0 — Probes that know more
 

@@ -34,7 +34,7 @@ by the controller itself, the result in the status, events and metrics.
   against `httptest`, and an envtest suite (a real kube-apiserver and etcd, no cluster) for the
   CRD defaults and validation and the reconcile loop with a fake prober and clock. <!-- sp: prio=high size=M labels=ci ver=main -->
 
-## v0.2.0 — On a real cluster <!-- ms: phase=next -->
+## v0.2.0 — On a real cluster <!-- ms: phase=shipped -->
 
 From envtest to a cluster: the image, the install, and a test that runs the operator for real.
 
@@ -55,12 +55,6 @@ From envtest to a cluster: the image, the install, and a test that runs the oper
   kind and waits for a StreamProbe on the fake origin to be Live; a tag pushes it to
   `oci://ghcr.io/allan-nava/charts/streamprobe-operator` with the release's version, and the empty
   image tag makes it install the image of that version. <!-- sp: prio=med size=M labels=deploy ver=main -->
-- [ ] **SP-9 — Running on the Raspberry Pi**: k3s on the Pi 4, the operator installed by
-  ArgoCD from this repository, a few public live streams probed around the clock; the steps in
-  `docs/`. Ready in the repository, not yet run on the Pi: `deploy/argocd/` (the operator from
-  `dist/chart`, the streams from `deploy/probes/`), three test streams, and the guide
-  `docs/raspberry-pi.html` (k3s without Traefik next to Docker, Argo CD core, metrics). Done
-  when the probes are Live on the Pi. <!-- sp: prio=med size=M labels=deploy,docs -->
 - [x] **SP-19 — nava-ui follows the kit's releases**: the documentation pages load nava-ui
   from jsDelivr at a fixed tag, which nothing updated (Dependabot sees no manifest). Done: the
   pages on v0.11.0 (its table fix applies to `reference.html` on phones), and
@@ -80,7 +74,7 @@ From envtest to a cluster: the image, the install, and a test that runs the oper
   which also reads right a status written before the change, and a table row covers a first
   check at segment 0. <!-- sp: prio=high size=S labels=api,controller ver=main -->
 
-## v0.3.0 — Seen from Grafana <!-- ms: phase=later -->
+## v0.3.0 — Seen from Grafana <!-- ms: phase=shipped -->
 
 - [x] **SP-10 — ServiceMonitor and alerts**: a ServiceMonitor for the Prometheus Operator and a
   PrometheusRule: a stream not Ready for N minutes, a playlist slower than its target duration.
@@ -95,6 +89,18 @@ From envtest to a cluster: the image, the install, and a test that runs the oper
   a ConfigMap for Grafana's sidecar behind `grafana.dashboard.enabled`; CI parses every query
   with promtool (`test/grafana/dashboard_queries.py`) and installs the ConfigMap on kind. Not yet
   looked at in a real Grafana. <!-- sp: prio=low size=S labels=observability ver=main -->
+
+## v0.3.1 — On the Raspberry Pi <!-- ms: phase=next -->
+
+v0.2.0 and v0.3.0 ship together as the v0.3.0 release, without this item: everything it needs
+is in the repository, what is left is running it on the Pi, and the fixes that turns up.
+
+- [ ] **SP-9 — Running on the Raspberry Pi**: k3s on the Pi 4, the operator installed by
+  ArgoCD from this repository, a few public live streams probed around the clock; the steps in
+  `docs/`. Ready in the repository, not yet run on the Pi: `deploy/argocd/` (the operator from
+  `dist/chart`, the streams from `deploy/probes/`), three test streams, and the guide
+  `docs/raspberry-pi.html` (k3s without Traefik next to Docker, Argo CD core, metrics). Done
+  when the probes are Live on the Pi. <!-- sp: prio=med size=M labels=deploy,docs -->
 
 ## v0.4.0 — Probes that know more <!-- ms: phase=later -->
 
