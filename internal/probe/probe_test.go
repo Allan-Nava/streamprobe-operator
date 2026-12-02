@@ -31,17 +31,21 @@ func body(s string) func(w http.ResponseWriter) {
 	return func(w http.ResponseWriter) { _, _ = w.Write([]byte(s)) }
 }
 
-const indexPath = "/index.m3u8"
+const (
+	indexPath    = "/index.m3u8"
+	masterPath   = "/live/master.m3u8"
+	lowIndexPath = "/live/low/index.m3u8"
+)
 
 const media = "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:7\n#EXTINF:6,\nseg7.ts\n#EXTINF:6,\nseg8.ts\n"
 
 func TestCheckFollowsTheFirstVariantAndAsksForTheLiveEdge(t *testing.T) {
 	srv := server(t, map[string]func(http.ResponseWriter){
-		"/live/master.m3u8":    body("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nlow/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2\nhigh/index.m3u8\n"),
-		"/live/low/index.m3u8": body(media),
-		"/live/low/seg8.ts":    body("segment"),
+		masterPath:          body("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nlow/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2\nhigh/index.m3u8\n"),
+		lowIndexPath:        body(media),
+		"/live/low/seg8.ts": body("segment"),
 	})
-	r, err := (&HTTPProber{}).Check(context.Background(), srv.URL+"/live/master.m3u8", Options{CheckSegment: true})
+	r, err := (&HTTPProber{}).Check(context.Background(), srv.URL+masterPath, Options{CheckSegment: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,14 +100,14 @@ func TestCheckFailures(t *testing.T) {
 
 func TestCheckAllReadsEveryVariantAndReportsTheBrokenOne(t *testing.T) {
 	srv := server(t, map[string]func(http.ResponseWriter){
-		"/live/master.m3u8": body("#EXTM3U\n" +
+		masterPath: body("#EXTM3U\n" +
 			"#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360\nlow/index.m3u8\n" +
 			"#EXT-X-STREAM-INF:BANDWIDTH=2400000,RESOLUTION=1280x720\nhigh/index.m3u8\n"),
-		"/live/low/index.m3u8": body(media),
-		"/live/low/seg8.ts":    body("segment"),
+		lowIndexPath:        body(media),
+		"/live/low/seg8.ts": body("segment"),
 		// high/index.m3u8 is missing: that variant must fail on its own.
 	})
-	vs, err := (&HTTPProber{}).CheckAll(context.Background(), srv.URL+"/live/master.m3u8", Options{CheckSegment: true})
+	vs, err := (&HTTPProber{}).CheckAll(context.Background(), srv.URL+masterPath, Options{CheckSegment: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,14 +167,14 @@ func TestCheckAllReadsOnlyTheSelectedVariants(t *testing.T) {
 		return func(w http.ResponseWriter) { asked[path]++; h(w) }
 	}
 	srv := server(t, map[string]func(http.ResponseWriter){
-		"/live/master.m3u8": body("#EXTM3U\n" +
+		masterPath: body("#EXTM3U\n" +
 			"#EXT-X-STREAM-INF:BANDWIDTH=800000\nlow/index.m3u8\n" +
 			"#EXT-X-STREAM-INF:BANDWIDTH=2400000\nhigh/index.m3u8\n"),
-		"/live/low/index.m3u8":  count("low", body(media)),
+		lowIndexPath:            count("low", body(media)),
 		"/live/high/index.m3u8": count("high", body(media)),
 	})
 	opts := Options{Select: func(v hls.Variant) bool { return v.Bandwidth > 1000000 }}
-	vs, err := (&HTTPProber{}).CheckAll(context.Background(), srv.URL+"/live/master.m3u8", opts)
+	vs, err := (&HTTPProber{}).CheckAll(context.Background(), srv.URL+masterPath, opts)
 	if err != nil || len(vs) != 1 || vs[0].Variant.URI != "high/index.m3u8" {
 		t.Fatalf("got %+v, %v", vs, err)
 	}
@@ -180,7 +184,7 @@ func TestCheckAllReadsOnlyTheSelectedVariants(t *testing.T) {
 
 	// None selected: an error for the playlist, saying how many there were.
 	opts.Select = func(hls.Variant) bool { return false }
-	_, err = (&HTTPProber{}).CheckAll(context.Background(), srv.URL+"/live/master.m3u8", opts)
+	_, err = (&HTTPProber{}).CheckAll(context.Background(), srv.URL+masterPath, opts)
 	if !errors.Is(err, ErrNoVariantSelected) {
 		t.Fatalf("want ErrNoVariantSelected, got %v", err)
 	}

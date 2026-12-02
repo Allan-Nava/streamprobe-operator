@@ -196,13 +196,13 @@ var _ = Describe("StreamProbe controller", func() {
 		sp.Spec.Variants = streamingv1alpha1.VariantsAll
 		sp.Spec.VariantFilter = &streamingv1alpha1.VariantFilter{URIPattern: "^high/"}
 		Expect(k8sClient.Update(ctx, sp)).To(Succeed())
-		prober.variants = []probe.VariantResult{{Variant: hls.Variant{URI: "high/index.m3u8"},
+		prober.variants = []probe.VariantResult{{Variant: hls.Variant{URI: highURI},
 			Result: &probe.Result{TargetDuration: 6, MediaSequence: 100, Segments: 3, SegmentURL: "h", SegmentStatus: 200}}}
 
 		reconcile()
 		Expect(ready().Reason).To(Equal(streamingv1alpha1.ReasonLive))
 		Expect(prober.lastOpts.Select).NotTo(BeNil())
-		Expect(prober.lastOpts.Select(hls.Variant{URI: "high/index.m3u8"})).To(BeTrue())
+		Expect(prober.lastOpts.Select(hls.Variant{URI: highURI})).To(BeTrue())
 		Expect(prober.lastOpts.Select(hls.Variant{URI: "low/index.m3u8"})).To(BeFalse())
 
 		// A pattern RE2 cannot compile: the API server cannot tell, the controller can.
