@@ -78,6 +78,10 @@ spec:
   staleAfter: 1m       # optional, longer than interval; default three target durations
   checkSegment: true   # default true
   variants: First      # default First; All checks every variant of a multivariant playlist
+  variantFilter:       # optional, with variants: All only: the variants to keep
+    minBandwidth: 1000000      # bits/s; a variant without BANDWIDTH never passes a bound
+    maxBandwidth: 5000000
+    uriPattern: "^(720|1080)p/"  # RE2, on the URI as written in the playlist
   headersFrom:         # optional: request headers from a Secret in this namespace
     secretName: origin-token   # e.g. a key "Authorization" with "Bearer …"
     allHosts: false            # default: headers go to the url's host only
@@ -95,7 +99,10 @@ With `variants: All` every variant of a multivariant playlist is checked and get
 `status.variants` (URI, bandwidth, resolution, reason, live edge); Ready is the worst variant's,
 and its message names it: `variant high.m3u8 (1280x720, 2400 kb/s): the live edge has been at
 segment 102 for 30s (limit 18s); 1 of 2 variants live`. A variant that stalls while the others
-move is the classic encoder fault, and with `First` it goes unseen.
+move is the classic encoder fault, and with `First` it goes unseen. A stream with twelve
+renditions can watch the three that matter with `variantFilter`: a variant left out is not
+fetched at all. No variant passing the filter is `FetchFailed`; a `uriPattern` that does not
+compile is `InvalidConfig` (the API server checks the range, not the pattern).
 
 The status keeps `liveEdge`, `mediaSequence`, `targetDurationSeconds`, `lastAdvanceTime`,
 `lastCheckTime`, `playlistURL` (the variant actually read), `playlistLatencyMilliseconds`,

@@ -123,8 +123,12 @@ is in the repository, what is left is running it on the Pi, and the fixes that t
   longer than the interval are refused with their message, tested in envtest; the code keeps its
   floor for objects stored before (validation ratcheting). No rule on timeout: the default 10s is
   longer than the smallest interval, and a long check only means back-to-back checks. <!-- sp: prio=low size=S labels=api ver=main -->
-- [ ] **SP-18 — Choose the variants**: with `variants: All`, a filter by bandwidth range or by URI
-  pattern, so a stream with twelve renditions can watch the three that matter. <!-- sp: prio=low size=S labels=probe,api -->
+- [x] **SP-18 — Choose the variants**: with `variants: All`, a filter by bandwidth range or by URI
+  pattern, so a stream with twelve renditions can watch the three that matter. Done:
+  `spec.variantFilter` (`minBandwidth`, `maxBandwidth`, `uriPattern`), every bound given must
+  hold; CEL refuses it without `variants: All` and a range upside down; the controller compiles
+  the RE2 pattern (InvalidConfig when it cannot) and hands the prober a `Select`, which skips the
+  other variants before fetching them; none passing is FetchFailed. <!-- sp: prio=low size=S labels=probe,api ver=main -->
 - [ ] **SP-15 — DASH**: the same checks on an MPD: `availabilityStartTime`, the segment
   timeline's last entry as the live edge. <!-- sp: prio=low size=L labels=probe -->
 

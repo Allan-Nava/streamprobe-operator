@@ -4,7 +4,7 @@
 
 > This page is **generated** from [BACKLOG.md](BACKLOG.md), the single source of truth for planned work. Regenerate it with `npx backlogsync roadmap` after editing the backlog — CI fails when the two disagree.
 
-**21 items · 16 shipped · 5 open · 6 milestones.**
+**21 items · 17 shipped · 4 open · 6 milestones.**
 
 ## At a glance
 
@@ -14,7 +14,7 @@
 | **v0.2.0 — On a real cluster** | shipped | `##########` 100% | 0 | 6 |
 | **v0.3.0 — Seen from Grafana** | shipped | `##########` 100% | 0 | 2 |
 | **v0.3.1 — On the Raspberry Pi** | next | `..........` 0% | 1 | 0 |
-| **v0.4.0 — Probes that know more** | later | `######....` 60% | 2 | 3 |
+| **v0.4.0 — Probes that know more** | later | `########..` 80% | 1 | 4 |
 | **v0.5.0 — Probes as workloads** | later | `..........` 0% | 2 | 0 |
 
 ## v0.1.0 — A probe that reconciles
@@ -48,7 +48,7 @@
 - [x] **SP-12** — Every variant · med · M · probe, api · `main`
 - [x] **SP-13** — Headers from a Secret · med · S · api, probe · `main`
 - [x] **SP-14** — CEL validation · low · S · api · `main`
-- [ ] **SP-18** — Choose the variants · low · S · probe, api
+- [x] **SP-18** — Choose the variants · low · S · probe, api · `main`
 - [ ] **SP-15** — DASH · low · L · probe
 
 ## v0.5.0 — Probes as workloads

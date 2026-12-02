@@ -44,6 +44,7 @@ const (
 // There is no rule on timeout against interval: the default timeout (10s) is longer than the
 // smallest interval (5s), and a check longer than its interval only means back-to-back checks.
 // +kubebuilder:validation:XValidation:rule="!has(self.staleAfter) || duration(self.staleAfter) > duration(self.interval)",message="staleAfter must be longer than interval: with less, every check finds the stream Stale"
+// +kubebuilder:validation:XValidation:rule="!has(self.variantFilter) || self.variants == 'All'",message="variantFilter needs variants: All"
 type StreamProbeSpec struct {
 	// url is the HLS playlist of the stream: a media playlist, or a multivariant (master) one,
 	// in which case the first variant is followed.
@@ -83,10 +84,38 @@ type StreamProbeSpec struct {
 	// +optional
 	Variants string `json:"variants,omitempty"`
 
+	// variantFilter keeps some of the variants with variants: All: a bandwidth range and a URI
+	// pattern, both optional; a variant is checked when it passes every one given. Variants left
+	// out are not fetched at all, and the stream is as bad as the worst kept one.
+	// +optional
+	VariantFilter *VariantFilter `json:"variantFilter,omitempty"`
+
 	// headersFrom sends request headers taken from a Secret, for an origin behind a token:
 	// never the token in the spec.
 	// +optional
 	HeadersFrom *HeadersFrom `json:"headersFrom,omitempty"`
+}
+
+// VariantFilter chooses the variants of a multivariant playlist that are checked (SP-18).
+// +kubebuilder:validation:XValidation:rule="!has(self.minBandwidth) || !has(self.maxBandwidth) || self.minBandwidth <= self.maxBandwidth",message="minBandwidth must not be over maxBandwidth"
+type VariantFilter struct {
+	// minBandwidth keeps the variants whose BANDWIDTH is at least this, in bits per second. A
+	// variant without BANDWIDTH never passes a bandwidth bound.
+	// +kubebuilder:validation:Minimum=0
+	// +optional
+	MinBandwidth *int64 `json:"minBandwidth,omitempty"`
+
+	// maxBandwidth keeps the variants whose BANDWIDTH is at most this, in bits per second.
+	// +kubebuilder:validation:Minimum=0
+	// +optional
+	MaxBandwidth *int64 `json:"maxBandwidth,omitempty"`
+
+	// uriPattern keeps the variants whose URI, as written in the multivariant playlist, matches
+	// this regular expression (RE2, unanchored: use ^ and $ for the whole URI). A pattern that
+	// does not compile makes the probe InvalidConfig.
+	// +kubebuilder:validation:MaxLength=256
+	// +optional
+	URIPattern string `json:"uriPattern,omitempty"`
 }
 
 // HeadersFrom names the Secret whose keys are header names and whose values are their

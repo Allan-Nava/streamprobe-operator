@@ -118,6 +118,37 @@ spec:
                 maxLength: 2048
                 pattern: ^https?://
                 type: string
+              variantFilter:
+                description: |-
+                  variantFilter keeps some of the variants with variants: All: a bandwidth range and a URI
+                  pattern, both optional; a variant is checked when it passes every one given. Variants left
+                  out are not fetched at all, and the stream is as bad as the worst kept one.
+                properties:
+                  maxBandwidth:
+                    description: maxBandwidth keeps the variants whose BANDWIDTH is
+                      at most this, in bits per second.
+                    format: int64
+                    minimum: 0
+                    type: integer
+                  minBandwidth:
+                    description: |-
+                      minBandwidth keeps the variants whose BANDWIDTH is at least this, in bits per second. A
+                      variant without BANDWIDTH never passes a bandwidth bound.
+                    format: int64
+                    minimum: 0
+                    type: integer
+                  uriPattern:
+                    description: |-
+                      uriPattern keeps the variants whose URI, as written in the multivariant playlist, matches
+                      this regular expression (RE2, unanchored: use ^ and $ for the whole URI). A pattern that
+                      does not compile makes the probe InvalidConfig.
+                    maxLength: 256
+                    type: string
+                type: object
+                x-kubernetes-validations:
+                - message: minBandwidth must not be over maxBandwidth
+                  rule: '!has(self.minBandwidth) || !has(self.maxBandwidth) || self.minBandwidth
+                    <= self.maxBandwidth'
               variants:
                 default: First
                 description: |-
@@ -136,6 +167,8 @@ spec:
             - message: 'staleAfter must be longer than interval: with less, every
                 check finds the stream Stale'
               rule: '!has(self.staleAfter) || duration(self.staleAfter) > duration(self.interval)'
+            - message: 'variantFilter needs variants: All'
+              rule: '!has(self.variantFilter) || self.variants == ''All'''
           status:
             description: status defines the observed state of StreamProbe
             properties:

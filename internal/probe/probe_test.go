@@ -8,7 +8,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/Allan-Nava/streamprobe-operator/internal/hls"
 )
 
 func server(t *testing.T, routes map[string]func(w http.ResponseWriter)) *httptest.Server {
@@ -151,5 +154,37 @@ func TestHeadersGoToTheURLsHostOnly(t *testing.T) {
 	}
 	if want := []string{"origin:Bearer s3cret", "cdn:Bearer s3cret"}; fmt.Sprint(seen) != fmt.Sprint(want) {
 		t.Errorf("with AllHosts got %v, want %v", seen, want)
+	}
+}
+
+func TestCheckAllReadsOnlyTheSelectedVariants(t *testing.T) {
+	asked := map[string]int{}
+	count := func(path string, h func(http.ResponseWriter)) func(http.ResponseWriter) {
+		return func(w http.ResponseWriter) { asked[path]++; h(w) }
+	}
+	srv := server(t, map[string]func(http.ResponseWriter){
+		"/live/master.m3u8": body("#EXTM3U\n" +
+			"#EXT-X-STREAM-INF:BANDWIDTH=800000\nlow/index.m3u8\n" +
+			"#EXT-X-STREAM-INF:BANDWIDTH=2400000\nhigh/index.m3u8\n"),
+		"/live/low/index.m3u8":  count("low", body(media)),
+		"/live/high/index.m3u8": count("high", body(media)),
+	})
+	opts := Options{Select: func(v hls.Variant) bool { return v.Bandwidth > 1000000 }}
+	vs, err := (&HTTPProber{}).CheckAll(context.Background(), srv.URL+"/live/master.m3u8", opts)
+	if err != nil || len(vs) != 1 || vs[0].Variant.URI != "high/index.m3u8" {
+		t.Fatalf("got %+v, %v", vs, err)
+	}
+	if asked["low"] != 0 || asked["high"] != 1 {
+		t.Errorf("a variant left out must not be fetched: %v", asked)
+	}
+
+	// None selected: an error for the playlist, saying how many there were.
+	opts.Select = func(hls.Variant) bool { return false }
+	_, err = (&HTTPProber{}).CheckAll(context.Background(), srv.URL+"/live/master.m3u8", opts)
+	if !errors.Is(err, ErrNoVariantSelected) {
+		t.Fatalf("want ErrNoVariantSelected, got %v", err)
+	}
+	if want := "none of the 2 variants"; !strings.Contains(err.Error(), want) {
+		t.Errorf("%q does not say %q", err, want)
 	}
 }

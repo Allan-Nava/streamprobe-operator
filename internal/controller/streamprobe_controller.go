@@ -155,6 +155,13 @@ func (r *StreamProbeReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 // from its Secret. An error is a configError: the probe cannot be made as configured.
 func (r *StreamProbeReconciler) options(ctx context.Context, sp *streamingv1alpha1.StreamProbe) (probe.Options, error) {
 	opts := probe.Options{CheckSegment: checkSegment(sp)}
+	if sp.Spec.Variants == streamingv1alpha1.VariantsAll {
+		sel, err := variantSelector(sp.Spec.VariantFilter)
+		if err != nil {
+			return opts, err
+		}
+		opts.Select = sel
+	}
 	hf := sp.Spec.HeadersFrom
 	if hf == nil {
 		return opts, nil

@@ -178,6 +178,44 @@ var _ = Describe("StreamProbe controller", func() {
 		}
 	})
 
+	It("refuses a variantFilter without variants: All, or with its range upside down (CEL)", func() {
+		i64 := func(v int64) *int64 { return &v }
+		for name, spec := range map[string]streamingv1alpha1.StreamProbeSpec{
+			"cel-filter-first": {URL: testURL, VariantFilter: &streamingv1alpha1.VariantFilter{URIPattern: "hd"}},
+			"cel-filter-range": {URL: testURL, Variants: streamingv1alpha1.VariantsAll,
+				VariantFilter: &streamingv1alpha1.VariantFilter{MinBandwidth: i64(2_000_000), MaxBandwidth: i64(1_000_000)}},
+		} {
+			err := k8sClient.Create(ctx, &streamingv1alpha1.StreamProbe{
+				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace}, Spec: spec})
+			Expect(errors.IsInvalid(err)).To(BeTrue(), "%s: got %v", name, err)
+		}
+	})
+
+	It("passes the variantFilter to the prober, and is InvalidConfig with a bad pattern", func() {
+		sp := get()
+		sp.Spec.Variants = streamingv1alpha1.VariantsAll
+		sp.Spec.VariantFilter = &streamingv1alpha1.VariantFilter{URIPattern: "^high/"}
+		Expect(k8sClient.Update(ctx, sp)).To(Succeed())
+		prober.variants = []probe.VariantResult{{Variant: hls.Variant{URI: "high/index.m3u8"},
+			Result: &probe.Result{TargetDuration: 6, MediaSequence: 100, Segments: 3, SegmentURL: "h", SegmentStatus: 200}}}
+
+		reconcile()
+		Expect(ready().Reason).To(Equal(streamingv1alpha1.ReasonLive))
+		Expect(prober.lastOpts.Select).NotTo(BeNil())
+		Expect(prober.lastOpts.Select(hls.Variant{URI: "high/index.m3u8"})).To(BeTrue())
+		Expect(prober.lastOpts.Select(hls.Variant{URI: "low/index.m3u8"})).To(BeFalse())
+
+		// A pattern RE2 cannot compile: the API server cannot tell, the controller can.
+		sp = get()
+		sp.Spec.VariantFilter.URIPattern = "(unclosed"
+		Expect(k8sClient.Update(ctx, sp)).To(Succeed())
+		calls := prober.calls
+		reconcile()
+		Expect(ready().Reason).To(Equal(streamingv1alpha1.ReasonInvalidConfig))
+		Expect(ready().Message).To(ContainSubstring("variantFilter.uriPattern"))
+		Expect(prober.calls).To(Equal(calls), "the stream is not contacted")
+	})
+
 	It("marks a moving stream Live, then Stale when it stops, with one event per change", func() {
 		res := reconcile()
 		Expect(res.RequeueAfter).To(Equal(30 * time.Second))

@@ -57,6 +57,9 @@ type Options struct {
 	// AllHosts sends Headers to every host the check reaches (variants or segments on a CDN),
 	// not only the URL's. Off: a token for the origin does not leak to another host.
 	AllHosts bool
+	// Select keeps the variants CheckAll reads (SP-18); nil keeps them all. A variant it leaves
+	// out is not fetched. Check, which reads the first variant, ignores it.
+	Select func(hls.Variant) bool
 
 	host string // the URL's host, set by the check
 }
@@ -85,6 +88,9 @@ type FetchError struct {
 
 func (e *FetchError) Error() string { return fmt.Sprintf("playlist %s: %v", e.URL, e.Err) }
 func (e *FetchError) Unwrap() error { return e.Err }
+
+// ErrNoVariantSelected is a multivariant playlist none of whose variants Options.Select keeps.
+var ErrNoVariantSelected = errors.New("no variant selected")
 
 // ErrNoSegments is a media playlist that lists no segment.
 var ErrNoSegments = errors.New("the media playlist lists no segment")
@@ -121,8 +127,20 @@ func (p *HTTPProber) check(ctx context.Context, url string, opts Options, all bo
 		return nil, &FetchError{URL: url, Err: errors.New("multivariant playlist with no variant")}
 	}
 	variants := pl.Variants
-	if !all {
+	switch {
+	case !all:
 		variants = variants[:1]
+	case opts.Select != nil:
+		kept := make([]hls.Variant, 0, len(variants))
+		for _, v := range variants {
+			if opts.Select(v) {
+				kept = append(kept, v)
+			}
+		}
+		if len(kept) == 0 {
+			return nil, fmt.Errorf("%w: none of the %d variants passes variantFilter", ErrNoVariantSelected, len(variants))
+		}
+		variants = kept
 	}
 	out := make([]VariantResult, 0, len(variants))
 	for _, v := range variants {
