@@ -102,7 +102,7 @@ is in the repository, what is left is running it on the Pi, and the fixes that t
   `docs/raspberry-pi.html` (k3s without Traefik next to Docker, Argo CD core, metrics). Done
   when the probes are Live on the Pi. <!-- sp: prio=med size=M labels=deploy,docs -->
 
-## v0.4.0 — Probes that know more <!-- ms: phase=later -->
+## v0.4.0 — Probes that know more <!-- ms: phase=shipped -->
 
 - [x] **SP-12 — Every variant**: check all the variants of a multivariant playlist, or the ones
   chosen by bandwidth or name, each with its own status line; a variant that stalls while the
@@ -139,7 +139,7 @@ is in the repository, what is left is running it on the Pi, and the fixes that t
   so `evaluate` keeps its rules. Not yet: a DASH origin in the e2e suite, and the other
   Representations as variants. <!-- sp: prio=low size=L labels=probe ver=main -->
 
-## v0.5.0 — Probes as workloads <!-- ms: phase=later -->
+## v0.5.0 — Probes as workloads <!-- ms: phase=shipped -->
 
 - [x] **SP-16 — A probe Pod per stream**: for checks that need more than an HTTP GET (low-latency
   HLS with latencyprobe, segment contents with segcheck), the controller owns a Deployment per
@@ -153,5 +153,11 @@ is in the repository, what is left is running it on the Pi, and the fixes that t
   dashboard panel. The e2e suite runs a segcheck deep check on kind against the fake
   origin and waits for its verdict and for the garbage collector. Not yet: `headersFrom` passed
   to the tools. <!-- sp: prio=low size=L labels=controller ver=main -->
+
+## v0.5.1 — Written up <!-- ms: phase=later -->
+
+v0.4.0 and v0.5.0 ship together as the v0.5.0 release, without this item: it is a post on the
+site, not code.
+
 - [ ] **SP-17 — Write-up**: a post on allan-nava.github.io: how a periodic check fits a
   level-based reconcile loop, and what Nomad did differently. <!-- sp: prio=low size=S labels=docs -->

@@ -4,7 +4,7 @@
 
 > This page is **generated** from [BACKLOG.md](BACKLOG.md), the single source of truth for planned work. Regenerate it with `npx backlogsync roadmap` after editing the backlog — CI fails when the two disagree.
 
-**21 items · 19 shipped · 2 open · 6 milestones.**
+**21 items · 19 shipped · 2 open · 7 milestones.**
 
 ## At a glance
 
@@ -14,8 +14,9 @@
 | **v0.2.0 — On a real cluster** | shipped | `##########` 100% | 0 | 6 |
 | **v0.3.0 — Seen from Grafana** | shipped | `##########` 100% | 0 | 2 |
 | **v0.3.1 — On the Raspberry Pi** | next | `..........` 0% | 1 | 0 |
-| **v0.4.0 — Probes that know more** | later | `##########` 100% | 0 | 5 |
-| **v0.5.0 — Probes as workloads** | later | `#####.....` 50% | 1 | 1 |
+| **v0.4.0 — Probes that know more** | shipped | `##########` 100% | 0 | 5 |
+| **v0.5.0 — Probes as workloads** | shipped | `##########` 100% | 0 | 1 |
+| **v0.5.1 — Written up** | later | `..........` 0% | 1 | 0 |
 
 ## v0.1.0 — A probe that reconciles
 
@@ -54,4 +55,7 @@
 ## v0.5.0 — Probes as workloads
 
 - [x] **SP-16** — A probe Pod per stream · low · L · controller · `main`
+
+## v0.5.1 — Written up
+
 - [ ] **SP-17** — Write-up · low · S · docs

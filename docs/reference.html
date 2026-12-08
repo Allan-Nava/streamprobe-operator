@@ -189,7 +189,7 @@ kubectl get sp -o custom-columns=NAME:.metadata.name,REASON:.status.conditions[0
 make run                          # the controller on this machine (Ctrl+C to stop)
 
 make deploy                       # the controller in the cluster, from the published image
-make deploy IMG=ghcr.io/allan-nava/streamprobe-operator:0.3.0   # a release instead of :main
+make deploy IMG=ghcr.io/allan-nava/streamprobe-operator:0.5.0   # a release instead of :main
 
 kubectl apply -k config/samples   # the example StreamProbe
 
