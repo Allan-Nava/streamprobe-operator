@@ -28,7 +28,10 @@ internal/probe/                      one check over HTTP; knows nothing about Ku
 internal/controller/evaluate.go      the rules: previous status + check + time -> status, verdict
 internal/controller/streamprobe_controller.go   Reconcile: when to check, write, event, metrics
 internal/controller/metrics.go       the Prometheus series
+internal/controller/variants.go      `variantFilter` (SP-18): which variants the prober is asked to check
+internal/controller/headers.go       `headersFrom` (SP-13): request headers from a Secret, read uncached
 internal/controller/deepcheck.go     deep checks (SP-16): a CronJob per tool, the verdict from the Pod's termination message
+cmd/main.go                          the manager; its cache holds only the Pods labelled as deep checks
 config/crd/bases/, config/rbac/role.yaml   GENERATED (make manifests), never edited
 config/samples/                      example resources (edited by hand)
 dist/chart/                          the Helm chart, generated from config/ by `kubebuilder edit
@@ -95,6 +98,17 @@ make deploy                 # into the current cluster, image ghcr.io/allan-nava
 npx backlogsync check       # BACKLOG.md valid, ROADMAP.md current
 npx backlogsync roadmap     # regenerate ROADMAP.md
 ```
+
+## Releases
+
+1. In `BACKLOG.md` mark the released milestones `phase=shipped`, move what is not done to a later
+   one, and run `npx backlogsync roadmap`.
+2. Set `version` in `dist/chart/Chart.yaml` and the pinned image in `docs/reference.html`.
+3. Commit on `main`, wait for every workflow to be green, then make the annotated tag `vX.Y.Z`. The
+   owner pushes the tag.
+
+The tag runs `image.yml`: the image for amd64 and arm64 on ghcr.io, the chart as an OCI artifact with
+the same version, and the GitHub release with `install.yaml`. Image and chart tags carry no `v`.
 
 ## Git
 
